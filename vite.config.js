@@ -12,7 +12,8 @@ export default defineConfig({
   server : {
     proxy : {
       "/api" : {
-      target : "https://marvelam.onrender.com/"}
+      target : "https://marvelam.onrender.com/",
+      changeOrigin: true,}
     }
   }
 })
