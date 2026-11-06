@@ -62,6 +62,20 @@ export function Header({ searchQuery = "", setSearchQuery }) {
     );
   };
 
+  const handleAllCategoriesClick = (e) => {
+    e.preventDefault();
+    if (location.pathname === "/") {
+      // Already on home page -> just scroll down
+      const categorySection = document.getElementById("categories");
+      if (categorySection) {
+        categorySection.scrollIntoView({ behavior: "smooth" });
+      }
+    } else {
+      // On another page -> navigate to home with the hash
+      navigate("/#categories");
+    }
+  };
+
   return (
     <header
       className={`sticky top-0 z-40 border-b backdrop-blur-md transition-all duration-300 ${"border-white/10 bg-[#0F0F0F]/95 text-white"}`}
@@ -209,12 +223,13 @@ export function Header({ searchQuery = "", setSearchQuery }) {
       >
         <ul className="mx-auto flex max-w-7xl items-center gap-8 px-8 py-3 font-sans text-sm">
           <li>
-            <Link
-              to="/catalog"
+            <button
+              type="button"
+              onClick={handleAllCategoriesClick}
               className={`flex items-center gap-1.5 hover:text-[#FFB400] ${"text-white/85"}`}
             >
               <Menu size={16} /> All Categories <ChevronDown size={14} />
-            </Link>
+            </button>
           </li>
           {NAV_LINKS.map((link) => {
             const active = isLinkActive(link.path);
