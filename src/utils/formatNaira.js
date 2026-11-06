@@ -1,4 +1,4 @@
-export function formatNaira(amount) {
+export default function formatNaira(amount) {
   const num = Number(amount);
   if (isNaN(num)) return '₦0.00';
 
