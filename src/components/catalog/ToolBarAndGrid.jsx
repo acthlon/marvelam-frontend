@@ -15,7 +15,7 @@ export default function ToolbarAndGrid({
   loading = false,
   // onOpenMobileFilters,
 }) {
-  const [view, setView] = useState("list");
+  const [view, setView] = useState("grid");
 
   const itemLists = catalogData?.results || [];
   const totalCount = catalogData?.count || 0;

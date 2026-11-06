@@ -13,7 +13,7 @@ import {
 
 const NAV_LINKS = [
   { label: "Home", path: "/" },
-  { label: "Ready-Made Collection", path: "/products", caret: true },
+  { label: "Ready-Made Collection", path: "/ready-made", caret: true },
   { label: "Fabrics", path: "/fabrics", caret: true },
   { label: "New Arrivals", path: "/products" },
   { label: "Best Sellers", path: "/products" },
