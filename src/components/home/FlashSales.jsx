@@ -5,13 +5,13 @@ import { ChevronRight, ChevronLeft, Zap } from "lucide-react";
 import { useCountdown } from "../../utils/countDown";
 import { CountdownBlock } from "./CountDownBlock";
 
-export function FlashSales({ featuredProducts }) {
+export function FlashSales({ featuredItems }) {
   const { days, hours, minutes, seconds } = useCountdown(
     2 * 86400 + 14 * 3600 + 45 * 60 + 30,
   );
   const navigate = useNavigate();
 
-  const flashSalesItems = featuredProducts;
+  const flashSalesItems = featuredItems;
 
   const scrollRef = useRef(null);
   const handleScroll = (direction) => {

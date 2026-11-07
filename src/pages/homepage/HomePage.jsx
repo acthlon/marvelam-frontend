@@ -11,39 +11,59 @@ import { Reviews } from "../../components/home/Reviews";
 import Footer from "../../components/layout/Footer";
 import { Socials } from "../../components/home/Socials";
 
+// Place this right above function HomePage()
+let cachedHomeData = null;
+
 function HomePage() {
-  const [homeData, setHomeDate] = useState([]);
+  // Use cached data if available, so it never flashes "Loading..." again
+  const [homeData, setHomeData] = useState(cachedHomeData || null);
   const location = useLocation();
+
   const loadHomeData = async () => {
-    const response = await axios.get("/api/v1/home/");
-    setHomeDate(response.data);
+    try {
+      const response = await axios.get("/api/v1/home/");
+      setHomeData(response.data);
+      cachedHomeData = response.data; // Save in memory
+    } catch (error) {
+      console.error(error);
+    }
   };
+
   useEffect(() => {
-    loadHomeData();
+    if (!cachedHomeData) {
+      loadHomeData();
+    }
   }, []);
 
   const bannersData = homeData?.banners || [];
   const productCategoryData = homeData?.product_categories || [];
   const fabricCategoriesData = homeData?.material_categories || [];
-  const featuredProducts = homeData?.featured_products || [];
+  const featuredItems = homeData?.featured_items || [];
   const newArrivals = homeData?.new_arrivals || [];
   const reviewsData = homeData?.reviews || [];
 
   useEffect(() => {
-    // If the URL has a hash like #categories, scroll to it smoothly
+    if (location.hash === "#categories" && homeData) {
+      const categorySection = document.getElementById("categories");
+      if (categorySection) {
+        setTimeout(() => {
+          const header = document.querySelector("header");
+          const headerHeight = header ? header.offsetHeight : 175;
+          const totalOffset = headerHeight + 90; // Centered offset
 
-      // Only attempt scroll once homeData has loaded and elements exist
-      if (location.hash && bannersData.length > 0) {
-        const element = document.getElementById(location.hash.replace("#", ""));
-        if (element) {
-          // Small timeout ensures the DOM has finished painting
-          setTimeout(() => {
-            element.scrollIntoView({ behavior: "smooth" });
-          }, 100);
-        }
+          const targetPosition =
+            categorySection.getBoundingClientRect().top +
+            window.pageYOffset -
+            totalOffset;
+
+          window.scrollTo({
+            top: targetPosition,
+            behavior: "smooth",
+          });
+        }, 100);
       }
-    }, [location, bannersData]);
- 
+    }
+  }, [location.hash, homeData]);
 
   if (bannersData.length === 0) {
     return <div className="p-8 text-white">Loading...</div>;
@@ -52,11 +72,11 @@ function HomePage() {
     <>
       <Header />
       <Banner banners={bannersData} />
-      <div id="categories" className="scroll-mt-24">
+      <div id="categories" className="scroll-mt-[200px]">
         <ReadyMadeCategory productCategories={productCategoryData} />
         <FabricCategories fabricCategories={fabricCategoriesData} />
       </div>
-      <FlashSales featuredProducts={featuredProducts} />
+      <FlashSales featuredItems={featuredItems} />
       <NewArrivals newArrivals={newArrivals} />
       <Reviews reviews={reviewsData} />
       <Socials />

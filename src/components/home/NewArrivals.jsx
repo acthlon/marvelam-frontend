@@ -4,7 +4,7 @@ import { ItemCard } from "../common/ItemCard";
 import { Link } from "react-router";
 
 
-export function NewArrivals({ newArrivals }) {
+export function NewArrivals({ newArrivals = [] }) {
   const scrollRef = useRef(null);
   const handleScroll = (direction) => {
     if (scrollRef.current) {
@@ -20,7 +20,7 @@ export function NewArrivals({ newArrivals }) {
           <span className="h-4 w-1 bg-[#FFB400]" /> New Arrivals
         </h2>
         <Link
-          to="/products"
+          to="/new-arrivals"
           className="flex items-center gap-1 font-sans text-xs font-semibold transition-colors hover:text-[#FFB400] 
              text-white/60"
         >
@@ -40,7 +40,7 @@ export function NewArrivals({ newArrivals }) {
           ref={scrollRef}
           className="flex gap-4 overflow-x-auto scroll-smooth py-1 px-1 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden w-full snap-x snap-mandatory"
         >
-          {newArrivals.map((item) => (
+          {newArrivals?.map((item) => (
             <div
               key={item}
               className="w-[160px] sm:w-[220px] shrink-0 snap-start"

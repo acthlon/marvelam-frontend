@@ -6,7 +6,6 @@ import {
   Heart,
   ShoppingBag,
   Menu,
-  ChevronDown,
   ChevronLeft,
   ChevronRight,
 } from "lucide-react";
@@ -15,8 +14,8 @@ const NAV_LINKS = [
   { label: "Home", path: "/" },
   { label: "Ready-Made Collection", path: "/ready-made", caret: true },
   { label: "Fabrics", path: "/fabrics", caret: true },
-  { label: "New Arrivals", path: "/products" },
-  { label: "Best Sellers", path: "/products" },
+  { label: "New Arrivals", path: "/new-arrivals" },
+  // { label: "Best Sellers", path: "/products" },
   { label: "Sale", path: "/products", sale: true },
   { label: "Track Order", path: "/track", highlight: true },
   { label: "About Us", path: "/about" },
@@ -38,8 +37,15 @@ export function Header({ searchQuery = "", setSearchQuery }) {
   const navigate = useNavigate();
   const location = useLocation();
 
+  // True only when on the homepage AND the hash is #categories
+  const isAllCategoriesActive =
+    location.pathname === "/" && location.hash === "#categories";
+
   const isLinkActive = (path) => {
-    if (path === "/") return location.pathname === "/";
+    // If the category section is active, remove active underline from "Home"
+    if (path === "/") {
+      return location.pathname === "/" && location.hash !== "#categories";
+    }
     return location.pathname.startsWith(path);
   };
 
@@ -64,14 +70,46 @@ export function Header({ searchQuery = "", setSearchQuery }) {
 
   const handleAllCategoriesClick = (e) => {
     e.preventDefault();
+
     if (location.pathname === "/") {
-      // Already on home page -> just scroll down
+      // 1. Update hash so the yellow line stays under All Categories
+      window.history.pushState(null, "", "#categories");
+
       const categorySection = document.getElementById("categories");
       if (categorySection) {
-        categorySection.scrollIntoView({ behavior: "smooth" });
+        // Measure the EXACT height of your sticky header dynamically + 25px breathing room
+        const header = document.querySelector("header");
+        const headerHeight = header ? header.offsetHeight : 175;
+        const totalOffset = headerHeight + 130;
+
+        const targetPosition =
+          categorySection.getBoundingClientRect().top +
+          window.pageYOffset -
+          totalOffset;
+
+        // Check if user is already at the category section
+        const isAlreadyAtSection =
+          Math.abs(window.pageYOffset - targetPosition) < 30;
+
+        if (isAlreadyAtSection) {
+          // 🔁 Nudge up by 50px, then glide right back down for that click bounce animation!
+          window.scrollBy({ top: -50, behavior: "smooth" });
+          setTimeout(() => {
+            window.scrollTo({
+              top: targetPosition,
+              behavior: "smooth",
+            });
+          }, 150);
+        } else {
+          // If at the top or bottom of the page, glide directly to it
+          window.scrollTo({
+            top: targetPosition,
+            behavior: "smooth",
+          });
+        }
       }
     } else {
-      // On another page -> navigate to home with the hash
+      // 2. If coming from another page (like /ready-made), go to home with #categories
       navigate("/#categories");
     }
   };
@@ -221,14 +259,18 @@ export function Header({ searchQuery = "", setSearchQuery }) {
       <nav
         className={`hidden border-t lg:block transition-colors duration-300 ${"border-white/10"}`}
       >
-        <ul className="mx-auto flex max-w-7xl items-center gap-8 px-8 py-3 font-sans text-sm">
+        <ul className="mx-auto flex max-w-7xl items-center justify-center gap-8 px-8 py-3 font-sans text-sm">
           <li>
             <button
               type="button"
               onClick={handleAllCategoriesClick}
-              className={`flex items-center gap-1.5 hover:text-[#FFB400] ${"text-white/85"}`}
+              className={`flex items-center gap-1.5 transition-colors duration-150 ${
+                isAllCategoriesActive
+                  ? "border-b-2 border-[#FFB400] pb-3 -mb-3 font-semibold text-[#FFB400]"
+                  : "text-white/85 hover:text-[#FFB400]"
+              }`}
             >
-              <Menu size={16} /> All Categories <ChevronDown size={14} />
+              All Categories
             </button>
           </li>
           {NAV_LINKS.map((link) => {
@@ -248,7 +290,7 @@ export function Header({ searchQuery = "", setSearchQuery }) {
                   }`}
                 >
                   {link.label}
-                  {link.caret && <ChevronDown size={13} />}
+                  {link.caret}
                 </Link>
               </li>
             );

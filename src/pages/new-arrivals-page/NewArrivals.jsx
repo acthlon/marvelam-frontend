@@ -6,7 +6,7 @@ import ToolBarAndGrid from "../../components/catalog/ToolBarAndGrid";
 import PageHero from "../../components/catalog/PageHero";
 import Sidebar from "../../components/catalog/SideBar";
 
-export default function NewArrivals() {
+export default function NewArrivalPage() {
   const [catalogData, setCatalogData] = useState({
     count: 0,
     next: null,
@@ -21,7 +21,7 @@ export default function NewArrivals() {
   const [maxPrice, setMaxPrice] = useState(200000);
 
   const loadCatalogData = async () => {
-    const response = await axios.get("/api/v1/materials/");
+    const response = await axios.get("/api/v1/new-arrivals/");
     setCatalogData(response.data);
   };
 
