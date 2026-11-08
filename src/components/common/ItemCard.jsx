@@ -156,7 +156,7 @@ export function ItemCard({ item, view }) {
           </span>
         )}
       </div>
-      <div className="flex items-center gap-1 border-white/10 pt-2">
+      <div className="flex items-center gap-1 border-white/10 pt-1 mb-5">
         <RatingStars rating={rating} />
         <span className="font-sans text-[11.5px] text-white/70">
           ({reviewCount})

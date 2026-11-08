@@ -38,7 +38,7 @@ const FOOTER_COLUMNS = [
 
 export default function Footer() {
   return (
-    <footer className="mt-16 border-t border-white/10 bg-[#0A0A0A] text-white pt-12 pb-8">
+    <footer className="mt-8 border-t border-white/10 bg-[#0A0A0A] text-white pt-12 pb-8">
       <div className="mx-auto grid max-w-7xl grid-cols-1 gap-10 px-4 sm:grid-cols-2 sm:px-8 lg:grid-cols-[1.3fr_1fr_1fr_1fr_1.2fr]">
         {/* Brand Column */}
         <div>

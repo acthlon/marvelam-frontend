@@ -23,15 +23,6 @@ import { Header } from "../../components/layout/Header";
 import Footer from "../../components/layout/Footer";
 import { useState, useRef } from "react";
 
-const STANDARD_STAGES = [
-  { key: "CONFIRMED", label: "Confirmed" },
-  { key: "PENDING", label: "Pending" },
-  { key: "WAITING_TO_BE_SHIPPED", label: "Waiting To Be Shipped" },
-  { key: "SHIPPED", label: "Shipped" },
-  { key: "OUT_FOR_DELIVERY", label: "Out For Delivery" },
-  { key: "DELIVERED", label: "Delivered" },
-];
-
 // 1. Helper to handle spaces vs underscores and case-sensitivity
 const normalize = (key = "") => key.replace(/[\s_]+/g, "_").toUpperCase();
 
@@ -114,6 +105,7 @@ export default function TrackingPage() {
     const response = await axios.get(`api/v1/orders/track/${id}/`);
     setTimeLine(response.data.timeline);
     setData(response.data);
+
   };
 
   return (
@@ -220,7 +212,7 @@ export default function TrackingPage() {
               <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between pb-6 border-b border-white/10">
                 <div className="flex flex-wrap items-center gap-3">
                   <h1 className="font-display text-2xl sm:text-3xl lg:text-4xl font-semibold tracking-tight text-white">
-                    Order #{trackingId}
+                    Order #{data.order_number}
                   </h1>
                   <span
                     className={`inline-flex items-center gap-2 rounded-full border px-3.5 py-1 text-xs font-semibold ${
