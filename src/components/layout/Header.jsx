@@ -16,7 +16,7 @@ const NAV_LINKS = [
   { label: "Fabrics", path: "/fabrics", caret: true },
   { label: "New Arrivals", path: "/new-arrivals" },
   // { label: "Best Sellers", path: "/products" },
-  { label: "Sale", path: "/products", sale: true },
+  // { label: "Sale", path: "/products", sale: true },
   { label: "Track Order", path: "/track", highlight: true },
   { label: "About Us", path: "/about" },
 ];

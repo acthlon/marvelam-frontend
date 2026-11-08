@@ -4,6 +4,7 @@ import { Routes, Route } from "react-router";
 import DressesCatalog from "./pages/dress-catalog-page/DressCatalogPage";
 import FabricsCatalogPage from "./pages/fabrics-page/FabricsCatalogPage";
 import NewArrivalPage from "./pages/new-arrivals-page/NewArrivals";
+import TrackingPage from "./pages/track-page/TrackPage";
 
 function App() {
   return (
@@ -13,6 +14,7 @@ function App() {
         <Route path="/ready-made" element={<DressesCatalog />} />
         <Route path="/fabrics" element={<FabricsCatalogPage />} />
         <Route path="/new-arrivals" element={<NewArrivalPage />} />
+        <Route path="/track" element={<TrackingPage />} />
       </Routes>
     </>
   );
