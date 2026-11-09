@@ -9,9 +9,9 @@ import {
 import { useEffect, useState } from "react";
 import axios from "axios";
 
-import Footer from "../../components/layout/Footer";
 
-import { Header } from "../../components/layout/Header";
+
+
 import SimilarCatalogItems from "../../components/cart/SimilarItems";
 import Cart from "../../components/cart/Cart";
 import OrderSummary from "../../components/cart/OrderSummary";
@@ -40,10 +40,10 @@ export default function CartPage() {
   useEffect(() => {
     loadCartData();
   }, []);
-
+  console.log(data)
   return (
     <>
-      <Header />
+  
       <div className="min-h-screen bg-[#0F0F0F] font-sans text-white antialiased">
         <main className="mx-auto min-h-[60vh] max-w-7xl px-4 pt-6 sm:px-8">
           {/* Breadcrumb */}
@@ -61,7 +61,7 @@ export default function CartPage() {
             <div>
               <div className="flex items-center gap-3">
                 <h1 className="font-display text-3xl text-[#F9FAFB] sm:text-4xl">
-                  Your Shopping Cart (3)
+                  Your Shopping Cart ({data?.cart_summary?.total_item_quantity})
                 </h1>
                 <span className="rounded-full border border-[#FFB400]/40 bg-[#FFB400]/10 px-3 py-1 font-mono text-xs font-semibold text-[#FFB400]">
                   #SAMPLE-CART
@@ -149,7 +149,7 @@ export default function CartPage() {
             <SimilarCatalogItems data={data} />
           </section>
         </main>
-        <Footer />
+        
       </div>
     </>
   );

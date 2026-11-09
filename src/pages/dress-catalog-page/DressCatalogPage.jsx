@@ -1,7 +1,7 @@
-import { Header } from "../../components/layout/Header";
+
 import { useState, useEffect } from "react";
 import axios from "axios";
-import Footer from "../../components/layout/Footer";
+
 import ToolBarAndGrid from "../../components/catalog/ToolBarAndGrid";
 import PageHero from "../../components/catalog/PageHero";
 import Sidebar from "../../components/catalog/SideBar";
@@ -30,7 +30,7 @@ function DressesCatalog() {
   }, []);
   return (
     <>
-      <Header />
+     
       <PageHero />
       <main className="mx-auto mt-8 flex max-w-7xl flex-col gap-8 px-4 pb-16 sm:px-8 lg:flex-row">
         {" "}
@@ -44,7 +44,7 @@ function DressesCatalog() {
         <ToolBarAndGrid catalogData={catalogData} />
       </main>
 
-      <Footer />
+      
     </>
   );
 }

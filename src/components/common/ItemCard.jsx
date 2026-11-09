@@ -2,12 +2,14 @@ import { useState, useEffect } from "react";
 import formatNaira from "../../utils/formatNaira";
 import { RatingStars } from "../../utils/RatingStar";
 import { Heart, Eye } from "lucide-react";
+import { useNavigate } from "react-router";
 
 export function ItemCard({ item, view }) {
   const originalPrice = Number(item.price);
   const discountedPrice = Number(item.discounted_price);
   const discountPercent = Math.round(item.percent_discount);
   const itemId = item.id;
+  const navigate = useNavigate();
 
   const fallbackImage = `https://picsum.photos/seed/${itemId || item.seed || "marvelam"}/300/380`;
   const [imgSrc, setImgSrc] = useState(item.pry_image || fallbackImage);
@@ -23,10 +25,21 @@ export function ItemCard({ item, view }) {
     discountedPrice && discountedPrice > 0 && discountedPrice < originalPrice,
   );
 
+  const handleCardClick = () => {
+    navigate("/fabrics/details", {
+      state: {
+        itemDetailUrl: item.item_detail_url,
+      },
+    });
+  };
+
   // 💡 Horizontal List View Layout
   if (view === "list") {
     return (
-      <article className="group flex flex-col gap-4 rounded-xl border p-4 transition-all duration-200 sm:flex-row sm:items-center sm:justify-between border-white/10 bg-[#151515] hover:border-[#FFB400]/40">
+      <article
+        onClick={handleCardClick}
+        className="group flex flex-col gap-4 rounded-xl border p-4 transition-all duration-200 sm:flex-row sm:items-center sm:justify-between border-white/10 bg-[#151515] hover:border-[#FFB400]/40"
+      >
         <div className="flex items-center gap-4 cursor-pointer">
           {/* Thumbnail */}
           <div className="relative aspect-square w-24 shrink-0 overflow-hidden rounded-lg bg-[#1A1A1A] sm:w-32">
@@ -105,7 +118,10 @@ export function ItemCard({ item, view }) {
   }
 
   return (
-    <article className="group flex flex-col cursor-pointer">
+    <article
+      onClick={handleCardClick}
+      className="group flex flex-col cursor-pointer"
+    >
       <div className="relative aspect-[4/5] w-full overflow-hidden rounded-xl bg-[#1A1A1A]">
         {hasDiscount && (
           <span className="absolute left-3 top-3 z-10 rounded-md bg-red-600 px-2 py-0.5 font-sans text-[10px] font-bold text-white shadow-sm">

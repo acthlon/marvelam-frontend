@@ -6,19 +6,25 @@ import FabricsCatalogPage from "./pages/fabrics-page/FabricsCatalogPage";
 import NewArrivalPage from "./pages/new-arrivals-page/NewArrivals";
 import TrackingPage from "./pages/track-page/TrackPage";
 import CartPage from "./pages/cart-page/CartPage";
+import FabricsCatalogDetailsPage from "./pages/fabrics-page/FabricsCatalogDetailsPage";
+import AppLayout from "./components/layout/AppLayout";
 
 function App() {
   return (
-    <>
-      <Routes>
+    <Routes>
+      <Route element={<AppLayout />}>
         <Route index element={<HomePage />} />
         <Route path="/ready-made" element={<DressesCatalog />} />
         <Route path="/fabrics" element={<FabricsCatalogPage />} />
         <Route path="/new-arrivals" element={<NewArrivalPage />} />
         <Route path="/track" element={<TrackingPage />} />
         <Route path="/cart" element={<CartPage />} />
-      </Routes>
-    </>
+        <Route
+          path="/fabrics/details"
+          element={<FabricsCatalogDetailsPage />}
+        />
+      </Route>
+    </Routes>
   );
 }
 

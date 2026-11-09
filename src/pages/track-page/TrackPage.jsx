@@ -19,7 +19,7 @@ import {
   X,
   AlertTriangle,
 } from "lucide-react";
-import { Header } from "../../components/layout/Header";
+
 import Footer from "../../components/layout/Footer";
 import { useState, useRef } from "react";
 
@@ -110,7 +110,7 @@ export default function TrackingPage() {
 
   return (
     <div className="min-h-screen font-sans antialiased transition-colors duration-300 bg-[#0F0F0F] text-white">
-      <Header />
+     
 
       <main className="mx-auto max-w-7xl px-4 pb-20 pt-6 sm:px-8">
         {/* Breadcrumb Navigation */}

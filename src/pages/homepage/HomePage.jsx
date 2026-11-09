@@ -1,14 +1,13 @@
 import { useEffect, useState } from "react";
 import { useLocation } from "react-router";
 import { Banner } from "../../components/home/Banner";
-import { Header } from "../../components/layout/Header";
 import axios from "axios";
 import { ReadyMadeCategory } from "../../components/home/ReadyMadeCategory";
 import { FlashSales } from "../../components/home/FlashSales";
 import { NewArrivals } from "../../components/home/NewArrivals";
 import { FabricCategories } from "../../components/home/FabricsCategories";
 import { Reviews } from "../../components/home/Reviews";
-import Footer from "../../components/layout/Footer";
+
 import { Socials } from "../../components/home/Socials";
 
 // Place this right above function HomePage()
@@ -70,7 +69,6 @@ function HomePage() {
   }
   return (
     <>
-      <Header />
       <Banner banners={bannersData} />
       <div id="categories" className="scroll-mt-[200px]">
         <ReadyMadeCategory productCategories={productCategoryData} />
@@ -80,7 +78,7 @@ function HomePage() {
       <NewArrivals newArrivals={newArrivals} />
       <Reviews reviews={reviewsData} />
       <Socials />
-      <Footer />
+  
     </>
   );
 }

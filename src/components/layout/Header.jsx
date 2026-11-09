@@ -29,7 +29,7 @@ const TICKER_ANNOUNCEMENTS = [
   "🚚 Express Nationwide & International Delivery Available",
 ];
 
-export function Header({ searchQuery = "", setSearchQuery }) {
+export default function Header({ searchQuery = "", setSearchQuery }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [tickerIndex, setTickerIndex] = useState(0);
   const [tickerPaused, setTickerPaused] = useState(false);
