@@ -1,17 +1,29 @@
-@import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,600;0,700;1,400&display=swap');
 @import "tailwindcss";
 
 @theme {
-    --font-cormorant: "Cormorant Garamond", serif;
+  --color-gold: #FFB400;
+  --color-offwhite: #F9FAFB;
+  --color-dark: #0F0F0F;
+
+  --font-display: "Cormorant Garamond", serif;
+  --font-cormorant: "Cormorant Garamond", serif;
+  --font-sans: "Montserrat", sans-serif;
+  --font-montserrat: "Montserrat", sans-serif;
 }
 
-/* Force entire webpage background to black */
+
+
+/* 💡 Hide global browser scrollbar */
 html,
-body,
-#root {
-    background-color: #0F0F0F;
-    color: #FFFFFF;
-    min-height: 100vh;
-    margin: 0;
-    padding: 0;
+body {
+  -ms-overflow-style: none;
+  /* For Internet Explorer & Edge */
+  scrollbar-width: none;
+  /* For Firefox */
+}
+
+html::-webkit-scrollbar,
+body::-webkit-scrollbar {
+  display: none;
+  /* For Chrome, Safari, and Opera */
 }
