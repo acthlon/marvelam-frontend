@@ -19,10 +19,27 @@ function DressesCatalog() {
   const [selectedCategory, setSelectedCategory] = useState("all");
   const [maxPrice, setMaxPrice] = useState(200000);
 
+
+  const [error, setError] = useState(null);
+
   const loadCatalogData = async () => {
-    const response = await axios.get("/api/v1/products/");
-    setCatalogData(response.data);
-    // console.log(response.data)
+    try {
+
+      setError(null);
+      const response = await axios.get("/api/v1/products/");
+      setCatalogData(response.data);
+    } catch (err) {
+      console.error(
+        "Catalog API unreachable:",
+        err.response?.status,
+        err.message,
+      );
+      setError(
+        err.response?.status === 502
+          ? "Server is waking up from sleep. Retrying in a few seconds..."
+          : "Failed to load catalog products.",
+      );
+    } 
   };
 
   useEffect(() => {
