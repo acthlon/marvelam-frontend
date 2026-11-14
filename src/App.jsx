@@ -8,6 +8,8 @@ import TrackingPage from "./pages/track-page/TrackPage";
 import CartPage from "./pages/cart-page/CartPage";
 import FabricsCatalogDetailsPage from "./pages/fabrics-page/FabricsCatalogDetailsPage";
 import AppLayout from "./components/layout/AppLayout";
+import AboutPage from "./pages/about-page/About";
+import DressCatalogDetailsPage from "./pages/dress-catalog-page/DressCatalogDetailsPage";
 
 function App() {
   return (
@@ -19,10 +21,12 @@ function App() {
         <Route path="/new-arrivals" element={<NewArrivalPage />} />
         <Route path="/track" element={<TrackingPage />} />
         <Route path="/cart" element={<CartPage />} />
+        <Route path="/about" element={<AboutPage />} />
         <Route
           path="/fabrics/details"
           element={<FabricsCatalogDetailsPage />}
         />
+        <Route path="/dress/details" element={<DressCatalogDetailsPage />} />
       </Route>
     </Routes>
   );

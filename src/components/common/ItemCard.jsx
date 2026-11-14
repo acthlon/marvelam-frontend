@@ -11,7 +11,7 @@ export function ItemCard({ item, view }) {
   const itemId = item.id;
   const navigate = useNavigate();
 
-  const fallbackImage = `https://picsum.photos/seed/${itemId || item.seed || "marvelam"}/300/380`;
+  const fallbackImage = `https://picsum.photos/seed/${itemId}/300/380`;
   const [imgSrc, setImgSrc] = useState(item.pry_image || fallbackImage);
 
   useEffect(() => {
@@ -26,7 +26,7 @@ export function ItemCard({ item, view }) {
   );
 
   const handleCardClick = () => {
-    navigate("/fabrics/details", {
+    navigate("/dress/details", {
       state: {
         itemDetailUrl: item.item_detail_url,
       },
