@@ -1,9 +1,9 @@
 import formatNaira from "../../utils/formatNaira";
 
-import { useState,useMemo } from "react";
+import { useState, useMemo } from "react";
 import { RatingStars } from "../../utils/RatingStar";
 import {
-  
+
   Heart,
   ShoppingCart,
   Ruler,
@@ -13,55 +13,10 @@ import {
   Plus,
   Share2,
 } from "lucide-react";
+import {theme,COLOR_HEX_MAP,focusRing} from "../../utils/theme"
 
 
-const t = {
-  page: "bg-[#0F0F0F] text-white",
-  heading: "text-[#F9FAFB]",
-  strong: "text-white",
-  body: "text-white/60",
-  muted: "text-white/50",
-  faint: "text-white/35",
-  border: "border-white/10",
-  divide: "divide-white/10",
-  card: "border-white/10 bg-[#151515]",
-  well: "bg-[#1A1A1A]",
-  field: "border-white/15 bg-[#1A1A1A] text-white placeholder:text-white/40",
-  chip: "border-white/15 text-white/70 hover:border-white/40",
-  thumbIdle: "border-white/10 hover:border-white/30",
-  floatBtn: "border-white/25 bg-[#0F0F0F]/90 text-white",
-  bar: "border-white/10 bg-[#0F0F0F]/95",
-};
-
-const COLOR_HEX_MAP = {
-  BLK: "#0F0F0F",
-  BLACK: "#0F0F0F",
-  GLD: "#FFB400",
-  GOLD: "#FFB400",
-  CHM: "#C9A45C",
-  CHAMPAGNE: "#C9A45C",
-  EMR: "#1F3D2C",
-  EMERALD: "#1F3D2C",
-  RED: "#991B1B",
-  WHT: "#FFFFFF",
-  WHITE: "#FFFFFF",
-  BLU: "#1E40AF",
-  BLUE: "#1E40AF",
-  GRN: "#166534",
-  GREEN: "#166534",
-  PNK: "#EC4899",
-  PINK: "#EC4899",
-  SLV: "#C0C0C0",
-  SILVER: "#C0C0C0",
-  BRN: "#78350F",
-  BROWN: "#78350F",
-};
-
-
-const focusRing =
-  "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FFB400]";
-
-export default function ProductInfoPanel({
+export default function ReadyMadeInfoPanel({
   productInfo,
   variantDetails,
   groupedVariantSizes,
@@ -192,7 +147,7 @@ export default function ProductInfoPanel({
 
   const stockStatus = selectedSizeObj
     ? selectedSizeObj.stock_status ||
-      (currentStock > 0 ? "In stock" : "Out of stock")
+    (currentStock > 0 ? "In stock" : "Out of stock")
     : currentStock > 0
       ? "In stock"
       : "Out of stock";
@@ -237,8 +192,8 @@ export default function ProductInfoPanel({
     const finalSizeDisplay = isCustomFit
       ? "Custom Fit"
       : selectedSizeObj?.size_display ||
-        activeSizeObj?.size_display ||
-        finalSizeCode;
+      activeSizeObj?.size_display ||
+      finalSizeCode;
 
     addToCart(
       {
@@ -266,7 +221,7 @@ export default function ProductInfoPanel({
   };
 
   const inStock = currentStock > 0;
-  const labelClass = `font-sans text-xs font-semibold uppercase tracking-wide ${t.body}`;
+  const labelClass = `font-sans text-xs font-semibold uppercase tracking-wide ${theme.body}`;
 
   return (
     <div className="lg:sticky lg:top-40 lg:self-start">
@@ -283,7 +238,7 @@ export default function ProductInfoPanel({
       </div>
 
       <h1
-        className={`mt-4 font-display text-3xl leading-tight sm:text-4xl ${t.heading}`}
+        className={`mt-4 font-display text-3xl leading-tight sm:text-4xl ${theme.heading}`}
       >
         {productInfo.name}
       </h1>
@@ -292,16 +247,16 @@ export default function ProductInfoPanel({
       <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 font-sans text-sm">
         <div className="flex items-center gap-1.5">
           <RatingStars rating={productInfo.average_rating} />
-          <a href="#reviews" className={`${t.body} hover:text-[#FFB400]`}>
+          <a href="#reviews" className={`${theme.body} hover:text-[#FFB400]`}>
             ({productInfo.review_count} Reviews)
           </a>
         </div>
         {currentSku && (
           <>
-            <span className={t.faint} aria-hidden="true">
+            <span className={theme.faint} aria-hidden="true">
               |
             </span>
-            <span className={t.muted}>SKU: {currentSku}</span>
+            <span className={theme.muted}>SKU: {currentSku}</span>
           </>
         )}
       </div>
@@ -313,7 +268,7 @@ export default function ProductInfoPanel({
         </p>
         {hasDiscount && (
           <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
-            <span className={`font-sans text-sm line-through ${t.faint}`}>
+            <span className={`font-sans text-sm line-through ${theme.faint}`}>
               {formatNaira(basePrice + priceAdjustment)}
             </span>
             <span className="font-sans text-xs font-semibold text-emerald-500">
@@ -323,7 +278,7 @@ export default function ProductInfoPanel({
           </div>
         )}
         {priceAdjustment > 0 && (
-          <p className={`mt-1 font-sans text-[11px] ${t.muted}`}>
+          <p className={`mt-1 font-sans text-[11px] ${theme.muted}`}>
             +{formatNaira(priceAdjustment)} price adjustment for this variant
           </p>
         )}
@@ -334,7 +289,7 @@ export default function ProductInfoPanel({
         <div className="mt-6">
           <p className={labelClass}>
             Color:{" "}
-            <span className={`font-normal normal-case ${t.strong}`}>
+            <span className={`font-normal normal-case ${theme.strong}`}>
               {selectedColor ? getColorDisplay(selectedColor) : "—"}
             </span>
           </p>
@@ -355,11 +310,10 @@ export default function ProductInfoPanel({
                   onClick={() => handleColorClick(colorCode)}
                   aria-label={colorDisplay}
                   aria-pressed={isSelected}
-                  className={`flex min-h-[2.5rem] items-center gap-2 rounded-full border px-3.5 py-1.5 font-sans text-xs font-semibold transition-all duration-150 ${focusRing} ${
-                    isSelected
+                  className={`flex min-h-[2.5rem] items-center gap-2 rounded-full border px-3.5 py-1.5 font-sans text-xs font-semibold transition-all duration-150 ${focusRing} ${isSelected
                       ? "border-[#FFB400] bg-[#FFB400]/15 text-[#FFB400] ring-2 ring-[#FFB400]/30"
-                      : t.chip
-                  }`}
+                      : theme.chip
+                    }`}
                 >
                   <span
                     className="h-4 w-4 shrink-0 rounded-full border border-white/20"
@@ -379,7 +333,7 @@ export default function ProductInfoPanel({
           <div className="flex items-center justify-between">
             <p className={labelClass}>
               Size:{" "}
-              <span className={`font-normal normal-case ${t.strong}`}>
+              <span className={`font-normal normal-case ${theme.strong}`}>
                 {selectedSizeObj?.size_display ||
                   selectedSize ||
                   (isCustomFit ? "Custom" : "—")}
@@ -405,13 +359,12 @@ export default function ProductInfoPanel({
                   onClick={() => handleSizeSelect(sizeCode)}
                   aria-pressed={selectedSize === sizeCode}
                   title={sizeDisplay}
-                  className={`flex h-11 min-w-[3rem] items-center justify-center rounded-md border px-3 font-sans text-sm transition-colors duration-150 ${focusRing} ${
-                    selectedSize === sizeCode
+                  className={`flex h-11 min-w-[3rem] items-center justify-center rounded-md border px-3 font-sans text-sm transition-colors duration-150 ${focusRing} ${selectedSize === sizeCode
                       ? "border-[#FFB400] bg-[#FFB400]/10 font-semibold text-[#FFB400]"
                       : isOutOfStock
                         ? "cursor-not-allowed border-neutral-300 line-through opacity-30"
-                        : t.chip
-                  }`}
+                        : theme.chip
+                    }`}
                 >
                   {sizeCode}
                 </button>
@@ -422,11 +375,10 @@ export default function ProductInfoPanel({
               type="button"
               onClick={() => handleSizeSelect("CUSTOM")}
               aria-pressed={isCustomFit}
-              className={`flex h-11 items-center gap-1.5 rounded-md border px-3 font-sans text-xs font-semibold transition-colors duration-150 ${focusRing} ${
-                isCustomFit
+              className={`flex h-11 items-center gap-1.5 rounded-md border px-3 font-sans text-xs font-semibold transition-colors duration-150 ${focusRing} ${isCustomFit
                   ? "border-[#FFB400] bg-[#FFB400]/10 text-[#FFB400]"
-                  : t.chip
-              }`}
+                  : theme.chip
+                }`}
             >
               <Scissors size={13} /> Custom Fit
             </button>
@@ -441,7 +393,7 @@ export default function ProductInfoPanel({
             <Scissors size={16} />
             <span>Custom Tailoring Measurements (Inches)</span>
           </div>
-          <p className={`mt-1 font-sans text-[11px] ${t.body}`}>
+          <p className={`mt-1 font-sans text-[11px] ${theme.body}`}>
             Our master tailors will craft this item to your exact measurements.
           </p>
           <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
@@ -449,7 +401,7 @@ export default function ProductInfoPanel({
               <div key={field}>
                 <label
                   htmlFor={`measure-${field}`}
-                  className={`block font-sans text-[10px] uppercase ${t.body}`}
+                  className={`block font-sans text-[10px] uppercase ${theme.body}`}
                 >
                   {field}
                 </label>
@@ -465,7 +417,7 @@ export default function ProductInfoPanel({
                       [field]: e.target.value,
                     })
                   }
-                  className={`mt-1 w-full rounded-md border px-2.5 py-2 font-sans text-base focus:border-[#FFB400] focus:outline-none sm:text-xs ${t.field}`}
+                  className={`mt-1 w-full rounded-md border px-2.5 py-2 font-sans text-base focus:border-[#FFB400] focus:outline-none sm:text-xs ${theme.field}`}
                 />
               </div>
             ))}
@@ -492,7 +444,7 @@ export default function ProductInfoPanel({
 
       {/* Quantity */}
       <div className="mt-4 flex items-center gap-4">
-        <div className={`flex items-center rounded-md border ${t.field}`}>
+        <div className={`flex items-center rounded-md border ${theme.field}`}>
           <button
             type="button"
             aria-label="Decrease quantity"
@@ -502,7 +454,7 @@ export default function ProductInfoPanel({
             <Minus size={14} />
           </button>
           <span
-            className={`w-8 text-center font-sans text-sm ${t.strong}`}
+            className={`w-8 text-center font-sans text-sm ${theme.strong}`}
             aria-live="polite"
           >
             {qty}
@@ -528,11 +480,10 @@ export default function ProductInfoPanel({
           type="button"
           onClick={handleAddToCart}
           disabled={!inStock}
-          className={`flex items-center justify-center gap-2 rounded-md py-3.5 font-sans text-sm font-semibold transition-all duration-200 ${focusRing} ${
-            inStock
+          className={`flex items-center justify-center gap-2 rounded-md py-3.5 font-sans text-sm font-semibold transition-all duration-200 ${focusRing} ${inStock
               ? "bg-[#FFB400] text-[#0F0F0F] hover:scale-[1.01] hover:bg-[#FFB400]/90"
               : "cursor-not-allowed bg-neutral-300 text-neutral-500"
-          }`}
+            }`}
         >
           {added ? (
             <>
@@ -554,7 +505,7 @@ export default function ProductInfoPanel({
 
       {/* Wishlist + share */}
       <div
-        className={`mt-4 flex items-center gap-6 font-sans text-xs ${t.body}`}
+        className={`mt-4 flex items-center gap-6 font-sans text-xs ${theme.body}`}
       >
         <button
           type="button"
@@ -578,11 +529,11 @@ export default function ProductInfoPanel({
 
       {/* Sticky buy bar for phones & tablets */}
       <div
-        className={`fixed inset-x-0 bottom-0 z-30 border-t px-4 py-3 backdrop-blur lg:hidden ${t.bar}`}
+        className={`fixed inset-x-0 bottom-0 z-30 border-t px-4 py-3 backdrop-blur lg:hidden ${theme.bar}`}
       >
         <div className="mx-auto flex max-w-xl items-center gap-4">
           <div className="min-w-0">
-            <p className={`truncate font-sans text-[11px] ${t.muted}`}>
+            <p className={`truncate font-sans text-[11px] ${theme.muted}`}>
               {productInfo.name}
             </p>
             <p className="font-display text-xl leading-tight text-[#FFB400]">
@@ -593,11 +544,10 @@ export default function ProductInfoPanel({
             type="button"
             onClick={handleAddToCart}
             disabled={!inStock}
-            className={`ml-auto flex shrink-0 items-center justify-center gap-2 rounded-md px-5 py-3 font-sans text-sm font-semibold transition-colors duration-200 ${focusRing} ${
-              inStock
+            className={`ml-auto flex shrink-0 items-center justify-center gap-2 rounded-md px-5 py-3 font-sans text-sm font-semibold transition-colors duration-200 ${focusRing} ${inStock
                 ? "bg-[#FFB400] text-[#0F0F0F] hover:bg-[#FFB400]/90"
                 : "cursor-not-allowed bg-neutral-300 text-neutral-500"
-            }`}
+              }`}
           >
             {added ? (
               <>

@@ -6,6 +6,7 @@ import ToolBarAndGrid from "../../components/catalog/ToolBarAndGrid";
 import PageHero from "../../components/catalog/PageHero";
 import Sidebar from "../../components/catalog/SideBar";
 
+
 function DressesCatalog() {
   const [catalogData, setCatalogData] = useState({
     count: 0,

@@ -26,7 +26,9 @@ export function ItemCard({ item, view }) {
   );
 
   const handleCardClick = () => {
-    navigate("/dress/details", {
+    const navigateUrl =
+      item.model_type === "products" ? "/dress/details" : "/fabrics/details";
+    navigate(navigateUrl, {
       state: {
         itemDetailUrl: item.item_detail_url,
       },

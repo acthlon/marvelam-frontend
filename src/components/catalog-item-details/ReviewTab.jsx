@@ -5,28 +5,9 @@ import {
   Camera,
   Star
 } from "lucide-react";
-
-const t = {
-  page: "bg-[#0F0F0F] text-white",
-  heading: "text-[#F9FAFB]",
-  strong: "text-white",
-  body: "text-white/60",
-  muted: "text-white/50",
-  faint: "text-white/35",
-  border: "border-white/10",
-  divide: "divide-white/10",
-  card: "border-white/10 bg-[#151515]",
-  well: "bg-[#1A1A1A]",
-  field: "border-white/15 bg-[#1A1A1A] text-white placeholder:text-white/40",
-  chip: "border-white/15 text-white/70 hover:border-white/40",
-  thumbIdle: "border-white/10 hover:border-white/30",
-  floatBtn: "border-white/25 bg-[#0F0F0F]/90 text-white",
-  bar: "border-white/10 bg-[#0F0F0F]/95",
-};
+import {theme,focusRing} from "../../utils/theme"
 
 
-const focusRing =
-  "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FFB400]";
 
 
 
@@ -89,7 +70,7 @@ export default function ReviewsTab({ reviewsData }) {
           onChange={(e) => setReviewText(e.target.value)}
           rows={3}
           placeholder="Share your experience about this product..."
-          className={`mt-4 w-full resize-none rounded-md border p-3 font-sans text-base focus:border-[#FFB400] focus:outline-none sm:text-sm ${t.field}`}
+          className={`mt-4 w-full resize-none rounded-md border p-3 font-sans text-base focus:border-[#FFB400] focus:outline-none sm:text-sm ${theme.field}`}
         />
         <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
           <button
@@ -101,7 +82,7 @@ export default function ReviewsTab({ reviewsData }) {
           <div className="flex items-center gap-3">
             <button
               type="button"
-              className={`px-1 py-2 font-sans text-xs ${t.muted} hover:opacity-80 ${focusRing}`}
+              className={`px-1 py-2 font-sans text-xs ${theme.muted} hover:opacity-80 ${focusRing}`}
             >
               Cancel
             </button>
@@ -119,17 +100,17 @@ export default function ReviewsTab({ reviewsData }) {
       <div>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2">
-            <p className={`font-sans text-sm ${t.body}`}>
+            <p className={`font-sans text-sm ${theme.body}`}>
               {reviewCount} Reviews
             </p>
             <RatingStars rating={averageRating} />
-            <span className={`font-sans text-sm font-bold ${t.strong}`}>
+            <span className={`font-sans text-sm font-bold ${theme.strong}`}>
               ({averageRating})
             </span>
           </div>
           {/* <select
             aria-label="Sort reviews"
-            className={`rounded-md border px-3 py-2 font-sans text-base focus:border-[#FFB400] focus:outline-none sm:py-1.5 sm:text-xs ${t.field}`}
+            className={`rounded-md border px-3 py-2 font-sans text-base focus:border-[#FFB400] focus:outline-none sm:py-1.5 sm:text-xs ${theme.field}`}
           >
             <option>Most Recent</option>
             <option>Highest Rated</option>
@@ -138,11 +119,11 @@ export default function ReviewsTab({ reviewsData }) {
         </div>
 
         {reviewsList.length === 0 ? (
-          <p className={`mt-6 font-sans text-sm italic ${t.muted}`}>
+          <p className={`mt-6 font-sans text-sm italic ${theme.muted}`}>
             No customer reviews yet. Be the first to review!
           </p>
         ) : (
-          <ul className={`mt-4 divide-y ${t.divide}`}>
+          <ul className={`mt-4 divide-y ${theme.divide}`}>
             {reviewsList.map((r) => (
               <li key={r.id} className="py-5">
                 <article>
@@ -162,7 +143,7 @@ export default function ReviewsTab({ reviewsData }) {
                       <div className="min-w-0">
                         <div className="flex flex-wrap items-center gap-2">
                           <p
-                            className={`font-sans text-sm font-medium ${t.strong}`}
+                            className={`font-sans text-sm font-medium ${theme.strong}`}
                           >
                             {r.username}
                           </p>
@@ -181,20 +162,20 @@ export default function ReviewsTab({ reviewsData }) {
                       </div>
                     </div>
                     <span
-                      className={`shrink-0 font-sans text-[11px] ${t.faint}`}
+                      className={`shrink-0 font-sans text-[11px] ${theme.faint}`}
                     >
                       {r.date_created}
                     </span>
                   </div>
 
                   <p
-                    className={`mt-3 font-sans text-sm leading-relaxed ${t.body}`}
+                    className={`mt-3 font-sans text-sm leading-relaxed ${theme.body}`}
                   >
                     {r.comment}
                   </p>
 
                   <div
-                    className={`mt-3 flex items-center gap-5 font-sans text-[11px] ${t.muted}`}
+                    className={`mt-3 flex items-center gap-5 font-sans text-[11px] ${theme.muted}`}
                   >
                     {/* <span>Was this helpful?</span> */}
                     {/* <button

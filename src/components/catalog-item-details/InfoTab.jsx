@@ -1,12 +1,7 @@
 import { useMemo } from "react";
 import { Check, Layers, Scale, Award } from "lucide-react";
 
-const t = {
-  heading: "text-[#F9FAFB]",
-  body: "text-white/60",
-  muted: "text-white/45",
-  border: "border-white/10",
-};
+import { theme } from "../../utils/theme";
 
 function DetailsGrid({ details }) {
   const isObjectDetails =
@@ -84,7 +79,7 @@ function DetailsGrid({ details }) {
 
   if (!hasFeatures && !hasSpecs) {
     return (
-      <p className={`font-sans text-sm italic ${t.muted}`}>
+      <p className={`font-sans text-sm italic ${theme.muted}`}>
         Product details have not been added yet.
       </p>
     );
@@ -95,7 +90,7 @@ function DetailsGrid({ details }) {
       {/* Left Card: Key Features */}
       {hasFeatures && (
         <div
-          className={`rounded-xl border bg-[#101010] p-5 sm:p-6 ${t.border} ${
+          className={`rounded-xl border bg-[#101010] p-5 sm:p-6 ${theme.border} ${
             hasSpecs ? "lg:col-span-5" : "lg:col-span-12"
           }`}
         >
@@ -115,7 +110,7 @@ function DetailsGrid({ details }) {
                 <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#FFB400]/15 text-[#FFB400]">
                   <Check size={12} strokeWidth={2.5} />
                 </span>
-                <span className={`font-sans text-sm font-medium ${t.heading}`}>
+                <span className={`font-sans text-sm font-medium ${theme.heading}`}>
                   {feature}
                 </span>
               </li>
@@ -127,7 +122,7 @@ function DetailsGrid({ details }) {
       {/* Right Card: Atelier Specifications Matrix */}
       {hasSpecs && (
         <div
-          className={`rounded-xl border bg-[#101010] p-5 sm:p-6 ${t.border} ${
+          className={`rounded-xl border bg-[#101010] p-5 sm:p-6 ${theme.border} ${
             hasFeatures ? "lg:col-span-7" : "lg:col-span-12"
           }`}
         >
@@ -147,13 +142,13 @@ function DetailsGrid({ details }) {
 
                 <div className="min-w-0 flex-1">
                   <dt
-                    className={`font-sans text-[10px] font-semibold uppercase tracking-[0.16em] ${t.muted}`}
+                    className={`font-sans text-[10px] font-semibold uppercase tracking-[0.16em] ${theme.muted}`}
                   >
                     {label}
                   </dt>
                   <dd className="mt-1 flex flex-wrap items-center gap-2">
                     <span
-                      className={`font-sans text-sm font-medium ${t.heading}`}
+                      className={`font-sans text-sm font-medium ${theme.heading}`}
                     >
                       {value}
                     </span>
@@ -188,7 +183,7 @@ export default function InfoTab({ tab, description, details, fabricCare }) {
 
   return (
     <p
-      className={`whitespace-pre-line font-sans text-sm leading-relaxed ${t.body}`}
+      className={`whitespace-pre-line font-sans text-sm leading-relaxed ${theme.body}`}
     >
       {content}
     </p>

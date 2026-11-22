@@ -6,32 +6,12 @@ import { useLocation } from "react-router";
 import axios from "axios";
 import toRelativePath from "../../utils/relativePath";
 
-import ProductInfoPanel from "../../components/catalog-item-details/ProductInfoPanel";
+import ReadyMadeInfoPanel from "../../components/catalog-item-details/ReadyMadeInfoPanel";
 
 import RelatedItems from "../../components/common/RelatedItems";
+import { theme } from "../../utils/theme";
 
-
-
-const t = {
-  page: "bg-[#0F0F0F] text-white",
-  heading: "text-[#F9FAFB]",
-  strong: "text-white",
-  body: "text-white/60",
-  muted: "text-white/50",
-  faint: "text-white/35",
-  border: "border-white/10",
-  divide: "divide-white/10",
-  card: "border-white/10 bg-[#151515]",
-  well: "bg-[#1A1A1A]",
-  field: "border-white/15 bg-[#1A1A1A] text-white placeholder:text-white/40",
-  chip: "border-white/15 text-white/70 hover:border-white/40",
-  thumbIdle: "border-white/10 hover:border-white/30",
-  floatBtn: "border-white/25 bg-[#0F0F0F]/90 text-white",
-  bar: "border-white/10 bg-[#0F0F0F]/95",
-};
-
-
-export default function ProductDetails({ onBackToCatalog = () => {} }) {
+export default function DressCatalogDetailsPage({ onBackToCatalog = () => {} }) {
   const [data, setData] = useState([]);
   const [selectedColor, setSelectedColor] = useState(null);
   const [cartCount, setCartCount] = useState(0);
@@ -44,8 +24,6 @@ export default function ProductDetails({ onBackToCatalog = () => {} }) {
   const detailUrl = toRelativePath(rawUrl);
   console.log(detailUrl);
 
-
-  
   const loadData = async () => {
     const response = await axios.get(detailUrl);
     setData(response.data);
@@ -114,13 +92,13 @@ export default function ProductDetails({ onBackToCatalog = () => {} }) {
   }, [selectedColor, variantDetails, productInfo.id]);
 
   return (
-    <div className={`min-h-screen font-sans antialiased ${t.page}`}>
+    <div className={`min-h-screen font-sans antialiased ${theme.page}`}>
       {/* extra bottom padding on small screens so the sticky buy bar never covers content */}
       <main className="mx-auto max-w-7xl px-4 pb-28 pt-6 sm:px-8 lg:pb-16">
         {/* Breadcrumb */}
         <nav
           aria-label="Breadcrumb"
-          className={`mb-5 font-sans text-xs ${t.muted}`}
+          className={`mb-5 font-sans text-xs ${theme.muted}`}
         >
           <ol className="flex flex-wrap items-center gap-2">
             <li>
@@ -166,7 +144,7 @@ export default function ProductDetails({ onBackToCatalog = () => {} }) {
             isNewArrival={productInfo.is_new_arrival}
             percentDiscount={productInfo.percent_discount}
           />
-          <ProductInfoPanel
+          <ReadyMadeInfoPanel 
             productInfo={productInfo}
             variantDetails={variantDetails}
             groupedVariantSizes={groupedVariantSizes}
