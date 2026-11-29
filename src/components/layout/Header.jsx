@@ -9,6 +9,8 @@ import {
   ChevronLeft,
   ChevronRight,
 } from "lucide-react";
+import {useCart} from "../cart/CartContext"
+
 
 const NAV_LINKS = [
   { label: "Home", path: "/" },
@@ -36,6 +38,7 @@ export default function Header({ searchQuery = "", setSearchQuery }) {
 
   const navigate = useNavigate();
   const location = useLocation();
+  const { cartCount } = useCart()
 
   // True only when on the homepage AND the hash is #categories
   const isAllCategoriesActive =
@@ -248,7 +251,7 @@ export default function Header({ searchQuery = "", setSearchQuery }) {
           >
             <ShoppingBag size={20} />
             <span className="absolute -right-2 -top-1 flex h-4.5 w-4.5 items-center justify-center rounded-full bg-[#FFB400] text-[9px] font-bold text-[#0F0F0F] shadow-sm">
-              {0}
+              {cartCount  ? cartCount : 0}
             </span>
             Cart
           </button>
