@@ -40,9 +40,9 @@ export function NewArrivals({ newArrivals = [] }) {
           ref={scrollRef}
           className="flex gap-4 overflow-x-auto scroll-smooth py-1 px-1 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden w-full snap-x snap-mandatory"
         >
-          {newArrivals?.map((item) => (
+          {newArrivals?.map((item, index) => (
             <div
-              key={item}
+              key={item.id ?? `new-arrival-${index}`}
               className="w-[160px] sm:w-[220px] shrink-0 snap-start"
             >
               <ItemCard item={item} />
