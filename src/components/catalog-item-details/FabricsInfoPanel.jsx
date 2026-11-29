@@ -11,20 +11,21 @@ import {
 
 import { useState, useMemo } from "react";
 import { theme, COLOR_HEX_MAP, focusRing } from "../../utils/theme";
-
+import { useCart } from "../cart/CartContext"
 
 export default function FabricsInfoPanel({
     productInfo = {},
     variantDetails = [],
     selectedColor,
     onColorChange,
-    onAddToCart,
 }) {
     // Stepper controls exact continuous yardage directly ($O(1)$ state)
     const MIN_YARDS = 1;
     const [qty, setQty] = useState(MIN_YARDS);
     const [wishlisted, setWishlisted] = useState(false);
     const [added, setAdded] = useState(false);
+    const [submitting, setSubmitting] = useState(false);
+    const { addToCart } = useCart()
 
     const safeVariants = useMemo(
         () => (Array.isArray(variantDetails) ? variantDetails : []),
@@ -67,20 +68,23 @@ export default function FabricsInfoPanel({
         if (onColorChange) onColorChange(colorCode);
     };
 
-    const handleAddToCart = () => {
-        setAdded(true);
-        setTimeout(() => setAdded(false), 2200);
-        if (typeof onAddToCart === "function") {
-            onAddToCart(productInfo, {
-                color: selectedColor,
-                colorDisplay: currentColorGroup?.color_display || selectedColor,
-                yards: qty,
-                unitPrice,
-                totalPrice,
-                sku: currentSku,
-            });
+
+    const handleAddToCart = async () => {
+        const variantId = currentColorGroup?.id;
+        if (!variantId || submitting) return; // Prevent duplicate clicks
+
+        setSubmitting(true);
+        try {
+            await addToCart(variantId, "materialvariant");
+            setAdded(true);
+            setTimeout(() => setAdded(false), 2000); // Reset after 2s
+        } catch (err) {
+            console.error("Add to cart failed:", err);
+        } finally {
+            setSubmitting(false); // Re-enable button
         }
     };
+
 
     const labelClass = `font-sans text-xs font-semibold uppercase tracking-wide ${theme.body}`;
 
@@ -151,8 +155,8 @@ export default function FabricsInfoPanel({
                                 onClick={() => handleColorClick(colorObj.color)}
                                 aria-pressed={isSelected}
                                 className={`flex min-h-[2.5rem] items-center gap-2 rounded-full border px-3.5 py-1.5 font-sans text-xs font-semibold transition-all duration-150 ${focusRing} ${isSelected
-                                        ? "border-[#FFB400] bg-[#FFB400]/15 text-[#FFB400] ring-2 ring-[#FFB400]/30"
-                                        : theme.chip
+                                    ? "border-[#FFB400] bg-[#FFB400]/15 text-[#FFB400] ring-2 ring-[#FFB400]/30"
+                                    : theme.chip
                                     }`}
                             >
                                 <span
@@ -222,13 +226,17 @@ export default function FabricsInfoPanel({
                 <button
                     type="button"
                     onClick={handleAddToCart}
-                    disabled={!inStock}
-                    className={`flex items-center justify-center gap-2 rounded-md py-3.5 font-sans text-sm font-semibold transition-all duration-200 ${focusRing} ${inStock
-                            ? "bg-[#FFB400] text-[#0F0F0F] hover:scale-[1.01] hover:bg-[#FFB400]/90"
-                            : "cursor-not-allowed bg-neutral-800 text-neutral-500"
+                    disabled={!inStock || submitting || added}
+                    className={`flex items-center justify-center gap-2 rounded-md py-3.5 font-sans text-sm font-semibold transition-all duration-200 ${focusRing} ${!inStock
+                            ? "cursor-not-allowed bg-neutral-800 text-neutral-500"
+                            : added
+                                ? "bg-emerald-600 text-white"
+                                : "bg-[#FFB400] text-[#0F0F0F] hover:scale-[1.01] hover:bg-[#FFB400]/90"
                         }`}
                 >
-                    {added ? (
+                    {submitting ? (
+                        "Adding..."
+                    ) : added ? (
                         <>Added to Cart! <Check size={16} /></>
                     ) : (
                         <>Add {qty} {qty === 1 ? "Yard" : "Yards"} to Cart <ShoppingCart size={16} /></>
@@ -277,8 +285,8 @@ export default function FabricsInfoPanel({
                         onClick={handleAddToCart}
                         disabled={!inStock}
                         className={`ml-auto flex shrink-0 items-center justify-center gap-2 rounded-md px-5 py-3 font-sans text-sm font-semibold transition-colors duration-200 ${focusRing} ${inStock
-                                ? "bg-[#FFB400] text-[#0F0F0F] hover:bg-[#FFB400]/90"
-                                : "cursor-not-allowed bg-neutral-800 text-neutral-500"
+                            ? "bg-[#FFB400] text-[#0F0F0F] hover:bg-[#FFB400]/90"
+                            : "cursor-not-allowed bg-neutral-800 text-neutral-500"
                             }`}
                     >
                         {added ? <>Added <Check size={16} /></> : <>Add to Cart <ShoppingCart size={16} /></>}

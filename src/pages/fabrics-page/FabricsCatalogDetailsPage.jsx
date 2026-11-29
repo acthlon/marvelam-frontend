@@ -1,4 +1,4 @@
-import {theme} from "../../utils/theme"
+import { theme } from "../../utils/theme"
 
 import { useState, useEffect, useMemo } from "react";
 import { useLocation, useNavigate } from "react-router";
@@ -7,12 +7,11 @@ import {
   ChevronRight,
 } from "lucide-react";
 
-import FabricsInfoPanel from "../../components/catalog-item-details/FabricsDetailsPage"
+import FabricsInfoPanel from "../../components/catalog-item-details/FabricsInfoPanel"
 import toRelativePath from "../../utils/relativePath";
 import Gallery from "../../components/catalog-item-details/Gallery";
 import TabsSection from "../../components/catalog-item-details/TabSection";
 import RelatedItems from "../../components/common/RelatedItems";
-
 
 export default function FabricsCatalogDetailsPage({ onBackToCatalog }) {
   const [data, setData] = useState({});
@@ -78,11 +77,6 @@ export default function FabricsCatalogDetailsPage({ onBackToCatalog }) {
   const similarProducts = rawSimilarMaterials.length
     ? rawSimilarMaterials
     : rawSimilarProducts;
-
-  const handleAddToCart = (item, options) => {
-    setCartCount((c) => c + (options?.quantity || 1));
-    console.log("Cart updated:", item, options, "Total items:", cartCount + 1);
-  };
 
   const colorKeys = useMemo(
     () => variantDetails.map((v) => v.color).filter(Boolean),
@@ -193,7 +187,7 @@ export default function FabricsCatalogDetailsPage({ onBackToCatalog }) {
             variantDetails={variantDetails}
             selectedColor={selectedColor}
             onColorChange={setSelectedColor}
-            onAddToCart={handleAddToCart}
+            
           />
         </div>
 
