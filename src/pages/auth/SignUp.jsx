@@ -150,9 +150,21 @@ export default function SignUp() {
                     password: formData.password,
                 });
 
+                const loginData = loginRes.data || {};
                 const accessToken =
-                    loginRes.data?.access_token
-                const refreshToken = loginRes.data?.refresh_token;
+                    loginData.access ||
+                    loginData.access_token ||
+                    loginData.token ||
+                    loginData.tokens?.access ||
+                    loginData.data?.access ||
+                    loginData.data?.access_token;
+
+                const refreshToken =
+                    loginData.refresh ||
+                    loginData.refresh_token ||
+                    loginData.tokens?.refresh ||
+                    loginData.data?.refresh ||
+                    loginData.data?.refresh_token;
 
                 if (accessToken) {
                     setAuthSession({

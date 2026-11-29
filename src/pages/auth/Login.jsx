@@ -29,7 +29,7 @@ export default function Login() {
 
     // Form State
     const [formData, setFormData] = useState({
-        email: prefilledEmail,
+        email: "",
         password: "",
         rememberMe: true,
     });
@@ -80,11 +80,22 @@ export default function Login() {
                 password: formData.password,
             });
 
-            // 3. Extract access and refresh tokens (supports standard SimpleJWT formats)
+            // 3. Extract access and refresh tokens (defensively supports all DRF / SimpleJWT shapes)
+            const responseData = response.data || {};
             const accessToken =
-                response.data?.access_token
+                responseData.access ||
+                responseData.access_token ||
+                responseData.token ||
+                responseData.tokens?.access ||
+                responseData.data?.access ||
+                responseData.data?.access_token;
+
             const refreshToken =
-                response.data?.refresh_token
+                responseData.refresh ||
+                responseData.refresh_token ||
+                responseData.tokens?.refresh ||
+                responseData.data?.refresh ||
+                responseData.data?.refresh_token;
 
             if (accessToken) {
                 setAuthSession({
@@ -93,6 +104,8 @@ export default function Login() {
                     email: formData.email.trim(),
                     rememberMe: formData.rememberMe,
                 });
+            } else {
+                console.warn("Authentication response received without recognizable access token:", responseData);
             }
 
             setSuccessMsg("Welcome back to Marvelam! Redirecting...");
