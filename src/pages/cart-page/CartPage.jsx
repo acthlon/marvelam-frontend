@@ -15,6 +15,7 @@ import axios from "axios";
 import SimilarCatalogItems from "../../components/cart/SimilarItems";
 import Cart from "../../components/cart/Cart";
 import OrderSummary from "../../components/cart/OrderSummary";
+import apiClient, { ENDPOINTS } from "../../utils/client";
 
 export default function CartPage() {
   const [cartItems, setCartItems] = useState([]);
@@ -23,7 +24,7 @@ export default function CartPage() {
 
   const loadCartData = async () => {
     try {
-      const response = await axios.get("/api/v1/cart/");
+      const response = await apiClient.get(ENDPOINTS.CART);
 
       setData(response.data);
       setCartItems(response.data?.cart_items);
