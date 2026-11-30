@@ -227,11 +227,11 @@ export default function FabricsInfoPanel({
                     type="button"
                     onClick={handleAddToCart}
                     disabled={!inStock || submitting || added}
-                    className={`flex items-center justify-center gap-2 rounded-md py-3.5 font-sans text-sm font-semibold transition-all duration-200 ${focusRing} ${!inStock
-                            ? "cursor-not-allowed bg-neutral-800 text-neutral-500"
-                            : added
-                                ? "bg-emerald-600 text-white"
-                                : "bg-[#FFB400] text-[#0F0F0F] hover:scale-[1.01] hover:bg-[#FFB400]/90"
+                    className={`flex items-center justify-center gap-2 rounded-md py-3.5 font-sans text-sm cursor-pointer font-semibold transition-all duration-200 ${focusRing} ${!inStock
+                        ? "cursor-not-allowed bg-neutral-800 text-neutral-500"
+                        : added
+                            ? "bg-emerald-600 text-white"
+                            : "bg-[#FFB400] text-[#0F0F0F] hover:scale-[1.01] hover:bg-[#FFB400]/90"
                         }`}
                 >
                     {submitting ? (
@@ -283,13 +283,21 @@ export default function FabricsInfoPanel({
                     <button
                         type="button"
                         onClick={handleAddToCart}
-                        disabled={!inStock}
-                        className={`ml-auto flex shrink-0 items-center justify-center gap-2 rounded-md px-5 py-3 font-sans text-sm font-semibold transition-colors duration-200 ${focusRing} ${inStock
-                            ? "bg-[#FFB400] text-[#0F0F0F] hover:bg-[#FFB400]/90"
-                            : "cursor-not-allowed bg-neutral-800 text-neutral-500"
+                        disabled={!inStock || submitting || added}
+                        className={`ml-auto flex shrink-0 items-center justify-center gap-2 rounded-md px-5 py-3 font-sans text-sm font-semibold transition-all duration-200 ${focusRing} ${!inStock
+                                ? "cursor-not-allowed bg-neutral-800 text-neutral-500"
+                                : added
+                                    ? "bg-emerald-600 text-white"
+                                    : "bg-[#FFB400] text-[#0F0F0F] hover:bg-[#FFB400]/90"
                             }`}
                     >
-                        {added ? <>Added <Check size={16} /></> : <>Add to Cart <ShoppingCart size={16} /></>}
+                        {submitting ? (
+                            "Adding..."
+                        ) : added ? (
+                            <>Added <Check size={16} /></>
+                        ) : (
+                            <>Add to Cart <ShoppingCart size={16} /></>
+                        )}
                     </button>
                 </div>
             </div>
