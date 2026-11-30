@@ -1,6 +1,5 @@
 import {
   Heart,
-
   Minus,
   Plus,
   Trash2,
@@ -9,8 +8,42 @@ import {
 
 
 import formatNaira from "../../utils/formatNaira";
+import { useCart } from "./CartContext"
+import { useState } from "react"; 
+
 
 export default function CartItem({ item }) {
+
+  const { removeCartItem, updateCartQuantity } = useCart()
+  const [isUpdating, setIsUpdating] = useState(false);
+
+  const handleDeleteCartItem = async () => {
+    const id = item.id
+    if (!id) return;
+    await removeCartItem(id)
+  }
+
+
+  const handleUpdateQuantity = async (delta) => {
+    const id = item.itemId || item.id;
+    if (!id || isUpdating) return; // <-- 3. BLOCK clicks if already updating
+
+    const newQuantity = Number(item.quantity || 1) + delta;
+    if (newQuantity <= 0) {
+      return handleDeleteCartItem();
+    }
+
+    setIsUpdating(true); // Lock
+    try {
+      await updateCartQuantity(id, newQuantity);
+    } catch (err) {
+      console.error("Quantity update failed:", err);
+    } finally {
+      setIsUpdating(false); // Unlock only after request completes
+    }
+  };
+
+
   return (
     <div
       key={item.id}
@@ -39,6 +72,7 @@ export default function CartItem({ item }) {
           {/* Mobile-Only Delete Action */}
           <button
             type="button"
+            onClick={handleDeleteCartItem}
             className="p-1 text-red-400 hover:text-red-500 sm:hidden cursor-pointer"
             title="Remove item"
           >
@@ -69,7 +103,8 @@ export default function CartItem({ item }) {
           <div className="flex items-center rounded-md border border-white/15 bg-white/[0.02]">
             <button
               type="button"
-              className="flex h-8 w-8 items-center justify-center text-white/70 hover:text-[#FFB400]"
+              onClick={() => handleUpdateQuantity(-1)}
+              className="flex h-8 w-8 items-center justify-center text-white/70 hover:text-[#FFB400] cursor-pointer"
             >
               <Minus size={12} />
             </button>
@@ -78,7 +113,8 @@ export default function CartItem({ item }) {
             </span>
             <button
               type="button"
-              className="flex h-8 w-8 items-center justify-center text-white/70 hover:text-[#FFB400]"
+              onClick={() => handleUpdateQuantity(1)}
+              className="flex h-8 w-8 items-center justify-center text-white/70 hover:text-[#FFB400] cursor-pointer"
             >
               <Plus size={12} />
             </button>
@@ -91,7 +127,7 @@ export default function CartItem({ item }) {
               <span className="text-white/80">
                 {formatNaira(
                   Number(item.actual_price || item.discounted_price || 0) *
-                    Number(item.quantity || 1),
+                  Number(item.quantity || 1),
                 )}
               </span>
             </p>
@@ -135,7 +171,8 @@ export default function CartItem({ item }) {
         <div className="flex items-center rounded-md border border-white/15">
           <button
             type="button"
-            className="flex h-9 w-9 items-center justify-center text-white/70 hover:text-[#FFB400]"
+            onClick={() => handleUpdateQuantity(-1)}
+            className="flex h-9 w-9 items-center justify-center text-white/70 hover:text-[#FFB400] cursor-pointer"
           >
             <Minus size={13} />
           </button>
@@ -144,7 +181,8 @@ export default function CartItem({ item }) {
           </span>
           <button
             type="button"
-            className="flex h-9 w-9 items-center justify-center text-white/70 hover:text-[#FFB400]"
+            onClick={() => handleUpdateQuantity(1)}
+            className="flex h-9 w-9 items-center justify-center text-white/70 hover:text-[#FFB400] cursor-pointer"
           >
             <Plus size={13} />
           </button>
@@ -156,7 +194,7 @@ export default function CartItem({ item }) {
         <p className="font-sans text-sm text-white/70">
           {formatNaira(
             Number(item.actual_price || item.discounted_price || 0) *
-              Number(item.quantity || 1),
+            Number(item.quantity || 1),
           )}
         </p>
       </div>
@@ -168,6 +206,7 @@ export default function CartItem({ item }) {
         </p>
         <button
           type="button"
+          onClick={handleDeleteCartItem}
           className="text-red-400 hover:text-red-500 cursor-pointer"
           title="Remove Item"
         >

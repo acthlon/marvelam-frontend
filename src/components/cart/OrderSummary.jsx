@@ -2,7 +2,7 @@ import { ChevronRight, Lock } from "lucide-react";
 
 import formatNaira from "../../utils/formatNaira";
 
-export default function OrderSummary({ data }) {
+export default function OrderSummary({ summary }) {
   return (
     <div className="rounded-xl border border-white/10 bg-[#151515] p-6">
       <h2 className="font-display text-lg text-[#FFB400]">Order Summary</h2>
@@ -10,10 +10,10 @@ export default function OrderSummary({ data }) {
       <div className="mt-4 space-y-3 font-sans text-sm text-white/70">
         <div className="flex items-center justify-between">
           <span>
-            Subtotal ({data?.cart_summary?.total_item_quantity} items)
+            Subtotal ({summary.totalQuantity} items)
           </span>
           <span className="text-white/90">
-            {formatNaira(data?.cart_summary?.cart_total_actual_price)}
+            {formatNaira(summary.subTotal)}
           </span>
         </div>
         <div className="flex items-center justify-between">
@@ -23,7 +23,7 @@ export default function OrderSummary({ data }) {
         <div className="flex items-center justify-between">
           <span>Discount</span>
           <span className="font-semibold text-red-500">
-            -{formatNaira(data?.cart_summary?.cart_total_discount)}
+            -{formatNaira(summary.totalDiscount)}
           </span>
         </div>
       </div>
@@ -33,12 +33,12 @@ export default function OrderSummary({ data }) {
           Total
         </span>
         <span className="font-display text-2xl text-[#F9FAFB]">
-          {formatNaira(data?.cart_summary?.cart_total_discounted_price)}
+          {formatNaira(summary.totalDiscountedPrice)}
         </span>
       </div>
 
       <div className="mt-4 rounded-md border border-[#FFB400]/30 bg-[#FFB400]/10 px-4 py-2.5 text-center font-sans text-xs text-[#FFB400]">
-        You're saving {formatNaira(data?.cart_summary?.cart_total_discount)} on
+        You're saving {formatNaira(summary.totalDiscount)} on
         this order!
       </div>
 

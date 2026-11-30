@@ -1,6 +1,6 @@
 import { ItemCard } from "../common/ItemCard";
 
-export default function SimilarCatalogItems({data}){
+export default function SimilarCatalogItems({similarItems}){
 return (
   <>
     <div className="flex items-center justify-center gap-4">
@@ -13,7 +13,7 @@ return (
 
     <div className="relative mt-6">
       <div className="flex gap-4 overflow-x-auto pb-2 sm:grid sm:grid-cols-3 sm:overflow-visible lg:grid-cols-6">
-        {(data?.other_similar_items || []).map((item) => (
+        {(similarItems || []).map((item) => (
           <article
             key={item.id}
             className="group flex w-40 shrink-0 cursor-pointer flex-col sm:w-auto"
