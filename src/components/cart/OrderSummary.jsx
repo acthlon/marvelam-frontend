@@ -1,8 +1,31 @@
-import { ChevronRight, Lock } from "lucide-react";
+import { ChevronRight, Loader2, Lock } from "lucide-react";
 
 import formatNaira from "../../utils/formatNaira";
+import { useNavigate } from "react-router";
+import { useCart } from "./CartContext";
+import { isAuthenticated } from "../../utils/client";
+
 
 export default function OrderSummary({ summary }) {
+
+  const navigate = useNavigate()
+  const { isMutating } = useCart();
+  const isEmpty = !summary?.totalQuantity || summary.totalQuantity === 0;
+  const isDisabled = isEmpty || isMutating;
+
+  const handleProceedToCheckout = () => {
+    if (!isAuthenticated()) {
+      navigate("/login", {
+        state: {
+          from: { pathname: "/checkout" },
+          infoMsg: "Please sign in to complete your checkout.",
+        },
+      });
+      return;
+    }
+    navigate("/checkout");
+  };
+
   return (
     <div className="rounded-xl border border-white/10 bg-[#151515] p-6">
       <h2 className="font-display text-lg text-[#FFB400]">Order Summary</h2>
@@ -44,9 +67,23 @@ export default function OrderSummary({ summary }) {
 
       <button
         type="button"
-        className="mt-4 flex w-full cursor-pointer items-center justify-center gap-2 rounded-md bg-[#FFB400] py-3.5 font-sans text-sm font-semibold text-[#0F0F0F] transition-all duration-200 hover:scale-[1.01] hover:bg-[#FFB400]/90"
+        disabled={isDisabled}
+        onClick={handleProceedToCheckout}
+        className={`mt-4 flex w-full items-center justify-center gap-2 rounded-md py-3.5 font-sans text-sm font-semibold transition-all duration-200 ${
+          isDisabled
+            ? "cursor-not-allowed bg-neutral-800 text-neutral-500"
+            : "bg-[#FFB400] text-[#0F0F0F] hover:scale-[1.01] hover:bg-[#FFB400]/90 cursor-pointer"
+        }`}
       >
-        Proceed to Checkout <ChevronRight size={16} />
+        {isMutating ? (
+          <>
+            <Loader2 size={16} className="animate-spin" /> Updating Cart...
+          </>
+        ) : (
+          <>
+            Proceed to Checkout <ChevronRight size={16} />
+          </>
+        )}
       </button>
 
       <p className="mt-3 flex items-center justify-center gap-1.5 font-sans text-[11px] text-white/45">

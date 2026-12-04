@@ -7,6 +7,7 @@ import {
     Plus,
     Share2,
     Check,
+    Loader2,
 } from "lucide-react";
 
 import { useState, useMemo } from "react";
@@ -75,7 +76,7 @@ export default function FabricsInfoPanel({
 
         setSubmitting(true);
         try {
-            await addToCart(variantId, "materialvariant");
+            await addToCart(qty, variantId, "materialvariant");
             setAdded(true);
             setTimeout(() => setAdded(false), 2000); // Reset after 2s
         } catch (err) {
@@ -223,31 +224,32 @@ export default function FabricsInfoPanel({
 
             {/* Action Buttons */}
             <div className="mt-5 flex flex-col gap-3">
+
                 <button
                     type="button"
                     onClick={handleAddToCart}
                     disabled={!inStock || submitting || added}
+                    aria-busy={submitting}
                     className={`flex items-center justify-center gap-2 rounded-md py-3.5 font-sans text-sm cursor-pointer font-semibold transition-all duration-200 ${focusRing} ${!inStock
-                        ? "cursor-not-allowed bg-neutral-800 text-neutral-500"
-                        : added
-                            ? "bg-emerald-600 text-white"
-                            : "bg-[#FFB400] text-[#0F0F0F] hover:scale-[1.01] hover:bg-[#FFB400]/90"
+                            ? "cursor-not-allowed bg-neutral-800 text-neutral-500"
+                            : added
+                                ? "bg-emerald-600 text-white"
+                                : submitting
+                                    ? "cursor-wait bg-[#FFB400]/75 text-[#0F0F0F]"
+                                    : "bg-[#FFB400] text-[#0F0F0F] hover:scale-[1.01] hover:bg-[#FFB400]/90"
                         }`}
                 >
                     {submitting ? (
-                        "Adding..."
+                        <>
+                            <Loader2 size={16} className="animate-spin" />
+                            <span>Adding to Cart...</span>
+                        </>
                     ) : added ? (
                         <>Added to Cart! <Check size={16} /></>
                     ) : (
                         <>Add {qty} {qty === 1 ? "Yard" : "Yards"} to Cart <ShoppingCart size={16} /></>
                     )}
                 </button>
-                {/* <button
-          type="button"
-          className={`rounded-md border border-[#FFB400] py-3.5 font-sans text-sm font-semibold text-[#FFB400] transition-colors duration-200 hover:bg-[#FFB400]/10 ${focusRing}`}
-        >
-          Buy Now with Paystack
-        </button> */}
             </div>
 
             {/* Wishlist & Share */}
@@ -280,19 +282,26 @@ export default function FabricsInfoPanel({
                             {formatNaira(totalPrice)}
                         </p>
                     </div>
+
                     <button
                         type="button"
                         onClick={handleAddToCart}
                         disabled={!inStock || submitting || added}
-                        className={`ml-auto flex shrink-0 items-center justify-center gap-2 rounded-md px-5 py-3 font-sans text-sm font-semibold transition-all duration-200 ${focusRing} ${!inStock
-                                ? "cursor-not-allowed bg-neutral-800 text-neutral-500"
-                                : added
-                                    ? "bg-emerald-600 text-white"
+                        aria-busy={submitting}
+                        className={`ml-auto flex shrink-0 items-center justify-center gap-2 rounded-md px-5 py-3 font-sans text-sm cursor-pointer font-semibold transition-all duration-200 ${focusRing} ${!inStock
+                            ? "cursor-not-allowed bg-neutral-800 text-neutral-500"
+                            : added
+                                ? "bg-emerald-600 text-white"
+                                : submitting
+                                    ? "cursor-wait bg-[#FFB400]/75 text-[#0F0F0F]"
                                     : "bg-[#FFB400] text-[#0F0F0F] hover:bg-[#FFB400]/90"
                             }`}
                     >
                         {submitting ? (
-                            "Adding..."
+                            <>
+                                <Loader2 size={16} className="animate-spin" />
+                                <span>Adding...</span>
+                            </>
                         ) : added ? (
                             <>Added <Check size={16} /></>
                         ) : (

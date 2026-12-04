@@ -187,7 +187,6 @@ export default function FabricsCatalogDetailsPage({ onBackToCatalog }) {
             variantDetails={variantDetails}
             selectedColor={selectedColor}
             onColorChange={setSelectedColor}
-            
           />
         </div>
 

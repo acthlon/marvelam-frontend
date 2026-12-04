@@ -9,7 +9,8 @@ import {
   ChevronLeft,
   ChevronRight,
 } from "lucide-react";
-import {useCart} from "../cart/CartContext"
+import { useCart } from "../cart/CartContext"
+import {isAuthenticated} from "../../utils/client"
 
 
 const NAV_LINKS = [
@@ -38,7 +39,19 @@ export default function Header({ searchQuery = "", setSearchQuery }) {
 
   const navigate = useNavigate();
   const location = useLocation();
-  const { cartCount } = useCart()
+  const { cartCount } = useCart();
+  const [, setAuthTick] = useState(0);
+  const authed = isAuthenticated();
+
+  useEffect(() => {
+    const syncAuth = () => setAuthTick((t) => t + 1);
+    window.addEventListener("auth:session-expired", syncAuth);
+    window.addEventListener("storage", syncAuth);
+    return () => {
+      window.removeEventListener("auth:session-expired", syncAuth);
+      window.removeEventListener("storage", syncAuth);
+    };
+  }, []);
 
   // True only when on the homepage AND the hash is #categories
   const isAllCategoriesActive =
@@ -227,11 +240,11 @@ export default function Header({ searchQuery = "", setSearchQuery }) {
         {/* Header Right Action Icons + Live Cart Icon */}
         <div className="flex items-center gap-4 sm:gap-6 font-sans text-xs">
           <Link
-            to={"/account"}
-            className={`hidden flex-col items-center gap-1 sm:flex hover:text-[#FFB400] ${"text-white"}`}
+            to={authed ? "/account" : "/login"}
+            className="hidden flex-col items-center gap-1 sm:flex text-white hover:text-[#FFB400] transition-colors"
           >
             <User size={20} />
-            {"Account"}
+            {authed ? "Account" : "Signin/Signup"}
           </Link>
 
           <Link
@@ -250,9 +263,11 @@ export default function Header({ searchQuery = "", setSearchQuery }) {
             aria-label="Open Shopping Bag"
           >
             <ShoppingBag size={20} />
-            <span className="absolute -right-2 -top-1 flex h-4.5 w-4.5 items-center justify-center rounded-full bg-[#FFB400] text-[9px] font-bold text-[#0F0F0F] shadow-sm">
-              {cartCount  ? cartCount : 0}
-            </span>
+            {cartCount > 0 && (
+              <span className="absolute -right-2 -top-1 flex h-4.5 w-4.5 items-center justify-center rounded-full bg-[#FFB400] text-[9px] font-bold text-[#0F0F0F] shadow-sm">
+                {cartCount}
+              </span>
+            )}
             Cart
           </button>
         </div>
@@ -267,11 +282,10 @@ export default function Header({ searchQuery = "", setSearchQuery }) {
             <button
               type="button"
               onClick={handleAllCategoriesClick}
-              className={`flex items-center gap-1.5 transition-colors duration-150 ${
-                isAllCategoriesActive
+              className={`flex items-center gap-1.5 transition-colors duration-150 ${isAllCategoriesActive
                   ? "border-b-2 border-[#FFB400] pb-3 -mb-3 font-semibold text-[#FFB400]"
                   : "text-white/85 hover:text-[#FFB400]"
-              }`}
+                }`}
             >
               All Categories
             </button>
@@ -282,15 +296,14 @@ export default function Header({ searchQuery = "", setSearchQuery }) {
               <li key={link.label}>
                 <Link
                   to={link.path}
-                  className={`flex items-center gap-1 transition-colors duration-150 ${
-                    active
+                  className={`flex items-center gap-1 transition-colors duration-150 ${active
                       ? "border-b-2 border-[#FFB400] pb-3 -mb-3 font-semibold text-[#FFB400]"
                       : link.highlight
                         ? "text-[#FFB400] hover:text-[#e09e00] font-medium"
                         : link.sale
                           ? "text-red-500 hover:text-red-400"
                           : "text-white/75 hover:text-[#FFB400]"
-                  }`}
+                    }`}
                 >
                   {link.label}
                   {link.caret}
@@ -347,6 +360,16 @@ export default function Header({ searchQuery = "", setSearchQuery }) {
                 </li>
               );
             })}
+            <li className="border-t border-white/10 pt-3">
+              <Link
+                to={authed ? "/account" : "/login"}
+                onClick={() => setMenuOpen(false)}
+                className="flex items-center gap-2 font-medium text-white/85 hover:text-[#FFB400]"
+              >
+                <User size={16} className="text-[#FFB400]" />
+                <span>{authed ? "My Account" : "Signin / Signup"}</span>
+              </Link>
+            </li>
           </ul>
         </nav>
       )}

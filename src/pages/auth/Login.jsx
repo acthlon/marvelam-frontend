@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { Link, useNavigate, useLocation } from "react-router";
 import apiClient, { ENDPOINTS, setAuthSession } from "../../utils/client";
+import { useCart } from "../../components/cart/CartContext";
 import {
     Mail,
     Lock,
@@ -17,6 +18,7 @@ import {
 export default function Login() {
     const navigate = useNavigate();
     const location = useLocation();
+    const { refreshCart } = useCart();
     const queryParams = new URLSearchParams(location.search);
     const isJustVerified = queryParams.get("verified") === "true";
 
@@ -82,20 +84,9 @@ export default function Login() {
 
             // 3. Extract access and refresh tokens (defensively supports all DRF / SimpleJWT shapes)
             const responseData = response.data || {};
-            const accessToken =
-                responseData.access ||
-                responseData.access_token ||
-                responseData.token ||
-                responseData.tokens?.access ||
-                responseData.data?.access ||
-                responseData.data?.access_token;
+            const accessToken = responseData.access_token || responseData?.access_token
 
-            const refreshToken =
-                responseData.refresh ||
-                responseData.refresh_token ||
-                responseData.tokens?.refresh ||
-                responseData.data?.refresh ||
-                responseData.data?.refresh_token;
+            const refreshToken = responseData.refresh_token || responseData?.refresh_token
 
             if (accessToken) {
                 setAuthSession({
@@ -104,19 +95,23 @@ export default function Login() {
                     email: formData.email.trim(),
                     rememberMe: formData.rememberMe,
                 });
+
+                // Sync merged user cart from backend before redirecting
+                await refreshCart();
+                localStorage.removeItem("guest_cart_id");
             } else {
                 console.warn("Authentication response received without recognizable access token:", responseData);
             }
 
             setSuccessMsg("Welcome back to Marvelam! Redirecting...");
 
-            // 4. Navigate back to previous page or default to home/orders
+            // 4. Navigate back to intended page (e.g. /checkout) or default to store home
             setTimeout(() => {
                 const redirectTarget =
                     location.state?.from?.pathname ||
                     (typeof location.state?.from === "string" ? location.state.from : null) ||
                     "/";
-                navigate(redirectTarget);
+                navigate(redirectTarget, { replace: true });
             }, 700);
         } catch (error) {
             console.error("Login failed:", error);
@@ -347,6 +342,7 @@ export default function Login() {
                                 Don't have an account?{" "}
                                 <Link
                                     to="/signup"
+                                    state={location.state}
                                     className="font-semibold text-[#FFB400] hover:underline transition-all underline-offset-4"
                                 >
                                     Create one now

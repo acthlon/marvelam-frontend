@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { Link, useNavigate, useLocation } from "react-router";
 import apiClient, { ENDPOINTS, setAuthSession } from "../../utils/client";
+import { useCart } from "../../components/cart/CartContext";
 import { formatCountdown } from "../../utils/formatCountDown"
 
 import {
@@ -23,6 +24,7 @@ import {
 export default function SignUp() {
     const navigate = useNavigate();
     const location = useLocation();
+    const { refreshCart } = useCart();
 
     // Form State
     const [formData, setFormData] = useState({
@@ -174,6 +176,9 @@ export default function SignUp() {
                         rememberMe: true,
                     });
 
+                    await refreshCart();
+                    localStorage.removeItem("guest_cart_id");
+
                     setSuccessMsg("Account created successfully! Welcome to Marvelam.");
 
                     setTimeout(() => {
@@ -181,7 +186,7 @@ export default function SignUp() {
                             location.state?.from?.pathname ||
                             (typeof location.state?.from === "string" ? location.state.from : null) ||
                             "/";
-                        navigate(redirectTarget);
+                        navigate(redirectTarget, { replace: true });
                     }, 800);
                     return;
                 }
@@ -280,7 +285,7 @@ export default function SignUp() {
                                 </p>
                                 <Link
                                     to="/login"
-                                    state={{ email: formData.email.trim() }}
+                                    state={{ ...location.state, email: formData.email.trim() }}
                                     className="w-full flex items-center justify-center gap-2 rounded-xl bg-[#FFB400] py-3.5 px-4 font-sans text-xs sm:text-sm font-bold tracking-wide text-[#0F0F0F] shadow-lg shadow-[#FFB400]/25 hover:bg-[#FFB400]/90 transition-all"
                                 >
                                     <span>Proceed to Sign In</span>
@@ -689,6 +694,7 @@ export default function SignUp() {
                                         Already have an account?{" "}
                                         <Link
                                             to="/login"
+                                            state={location.state}
                                             className="font-semibold text-[#FFB400] hover:underline transition-all underline-offset-4"
                                         >
                                             Sign in here

@@ -1,4 +1,4 @@
-import { createContext, useContext, useState, useEffect, useCallback } from "react";
+import { createContext, useContext, useState, useEffect, useCallback, useRef } from "react";
 import apiClient, { ENDPOINTS } from "../../utils/client";
 
 const CartContext = createContext();
@@ -16,21 +16,24 @@ export function CartProvider({ children }) {
     });
     const [similarItems, setSimilarItems] = useState([])
     const [loading, setLoading] = useState(false);
+    // Tracks active item mutation ({ itemId, type: "inc" | "dec" | "delete" }) for UI feedback & global lock
+    const [pendingAction, setPendingAction] = useState(null);
+    const mutatingRef = useRef(false);
 
 
     const refreshCart = useCallback(async () => {
         try {
             setLoading(true);
             const response = await apiClient.get(ENDPOINTS.CART);
-
+            
             if (response?.data) {
+               
                 const rawItems = response.data.cart_items || [];
-                const summary = response.data.cart_summary
-                const similarItems = response.data.other_similar_items || []
+                const summary = response.data.cart_summary || {}
+                const otherSimilarItems = response.data.other_similar_items || []
 
                 setCartItems(rawItems);
-                setSimilarItems(similarItems)
-
+                setSimilarItems(otherSimilarItems)
                 setCartSummary({
                     totalQuantity: Number(summary.total_item_quantity) || 0,
                     subTotal: Number(summary.cart_total_actual_price) || 0,
@@ -43,27 +46,29 @@ export function CartProvider({ children }) {
         } finally {
             setLoading(false);
         }
-    },[]);
+    }, []);
 
 
     useEffect(() => {
         refreshCart();
     }, [refreshCart]);
 
-    const addToCart = async (varId, modelType = "productvariantsize") => {
+    const addToCart = async (quantity, varId, modelType = "productvariantsize") => {
 
+        const parsedQuantity = Math.max(1, Number(quantity) || 1)
         const payload = modelType === "materialvariant"
-            ? { material_var_id: Number(varId) }
-            : { product_var_size_id: Number(varId) };
+            ? { material_var_id: Number(varId), quantity : parsedQuantity }
+            : { product_var_size_id: Number(varId), quantity : parsedQuantity };
 
         try {
             const response = await apiClient.post(ENDPOINTS.CART_ADD, payload);
 
-            if (response?.data?.cart_items) {
-                setCartItems(response.data.cart_items);
-            } else {
-                await refreshCart();
+            if (response.data?.session_key) {
+                localStorage.setItem("guest_cart_id", response.data.session_key)
             }
+           
+            await refreshCart();
+
         } catch (err) {
             console.error("Failed to add item to server cart:", err);
             throw err;
@@ -72,27 +77,38 @@ export function CartProvider({ children }) {
 
 
     const removeCartItem = async (itemId) => {
-                // Optimistic UI update: instantly drop from screen without waiting for API
-        setCartItems((prev) => prev.filter((item) => String(item.itemId || item.id) !== String(itemId)));
+        if (!itemId || mutatingRef.current) return;
+        mutatingRef.current = true;
+        setPendingAction({ itemId: String(itemId), type: "delete" });
 
         try {
             await apiClient.delete(ENDPOINTS.CART_MANAGE(itemId));
             await refreshCart();
         } catch (err) {
             console.error("Failed to remove item:", err);
-            await refreshCart(); 
+        } finally {
+            mutatingRef.current = false;
+            setPendingAction(null);
         }
     };
 
-    const updateCartQuantity = async (itemId, newQuantity) => {
+    const updateCartQuantity = async (itemId, newQuantity, actionType = "update") => {
+        if (!itemId || mutatingRef.current) return;
         if (newQuantity <= 0) {
             return removeCartItem(itemId);
         }
+
+        mutatingRef.current = true;
+        setPendingAction({ itemId: String(itemId), type: actionType });
+
         try {
             await apiClient.patch(ENDPOINTS.CART_MANAGE(itemId), { quantity: newQuantity });
             await refreshCart();
         } catch (err) {
             console.error("Failed to update quantity:", err);
+        } finally {
+            mutatingRef.current = false;
+            setPendingAction(null);
         }
     };
 
@@ -104,6 +120,8 @@ export function CartProvider({ children }) {
                 cartSummary,
                 similarItems,
                 loading,
+                pendingAction,
+                isMutating: Boolean(pendingAction),
                 addToCart,
                 removeCartItem,
                 updateCartQuantity,

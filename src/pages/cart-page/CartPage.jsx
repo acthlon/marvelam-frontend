@@ -15,7 +15,7 @@ import axios from "axios";
 import SimilarCatalogItems from "../../components/cart/SimilarItems";
 import Cart from "../../components/cart/Cart";
 import OrderSummary from "../../components/cart/OrderSummary";
-import apiClient, { ENDPOINTS } from "../../utils/client";
+
 import { useCart } from "../../components/cart/CartContext";
 
 export default function CartPage() {
@@ -133,7 +133,7 @@ export default function CartPage() {
 
           {/* Related Products Section */}
           <section className="mt-14">
-            <SimilarCatalogItems similarItems={similarItems} />
+            <SimilarCatalogItems />
           </section>
         </main>
 

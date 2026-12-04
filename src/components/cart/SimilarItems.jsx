@@ -1,6 +1,11 @@
 import { ItemCard } from "../common/ItemCard";
+import {useCart} from "./CartContext"
 
-export default function SimilarCatalogItems({similarItems}){
+
+export default function SimilarCatalogItems(){
+
+  const {similarItems} = useCart()
+
 return (
   <>
     <div className="flex items-center justify-center gap-4">

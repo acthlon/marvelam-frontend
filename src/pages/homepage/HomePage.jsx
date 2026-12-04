@@ -9,7 +9,7 @@ import { FabricCategories } from "../../components/home/FabricsCategories";
 import { Reviews } from "../../components/home/Reviews";
 
 import { Socials } from "../../components/home/Socials";
-
+import apiClient,{ENDPOINTS} from "../../utils/client"
 // Place this right above function HomePage()
 let cachedHomeData = null;
 
@@ -20,7 +20,7 @@ function HomePage() {
 
   const loadHomeData = async () => {
     try {
-      const response = await axios.get("/api/v1/home/");
+      const response = await apiClient.get(ENDPOINTS.HOME);
       setHomeData(response.data);
       cachedHomeData = response.data; // Save in memory
     } catch (error) {
