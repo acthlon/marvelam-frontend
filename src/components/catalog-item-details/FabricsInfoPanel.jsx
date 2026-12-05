@@ -8,11 +8,67 @@ import {
     Share2,
     Check,
     Loader2,
+    AlertCircle,
 } from "lucide-react";
 
 import { useState, useMemo } from "react";
+import { useNavigate } from "react-router";
 import { theme, COLOR_HEX_MAP, focusRing } from "../../utils/theme";
-import { useCart } from "../cart/CartContext"
+import { parseStockError } from "../../utils/stock";
+import { useCart } from "../cart/CartContext";
+import StockModal from "../common/StockModal";
+
+function FabricAddToCartButton({
+    isOutOfStock,
+    submitting,
+    added,
+    qty,
+    onClick,
+    compact = false,
+}) {
+    const stateClass = isOutOfStock
+        ? "cursor-not-allowed bg-neutral-800 text-neutral-400 border border-white/10"
+        : added
+            ? "bg-emerald-600 text-white"
+            : submitting
+                ? "cursor-wait bg-[#FFB400]/75 text-[#0F0F0F]"
+                : "bg-[#FFB400] text-[#0F0F0F] hover:bg-[#FFB400]/90 cursor-pointer" +
+                  (compact ? "" : " hover:scale-[1.01]");
+
+    return (
+        <button
+            type="button"
+            onClick={onClick}
+            disabled={submitting || added}
+            aria-disabled={isOutOfStock}
+            aria-busy={submitting}
+            className={`flex items-center justify-center gap-2 rounded-md font-sans text-sm font-semibold transition-all duration-200 ${focusRing} ${
+                compact ? "ml-auto shrink-0 px-5 py-3" : "py-3.5"
+            } ${stateClass}`}
+        >
+            {submitting ? (
+                <>
+                    <Loader2 size={16} className="animate-spin" />
+                    <span>{compact ? "Adding..." : "Adding to Cart..."}</span>
+                </>
+            ) : added ? (
+                <>
+                    {compact ? "Added" : "Added to Cart!"} <Check size={16} />
+                </>
+            ) : isOutOfStock ? (
+                "Out of Stock"
+            ) : compact ? (
+                <>
+                    Add <ShoppingCart size={16} />
+                </>
+            ) : (
+                <>
+                    Add {qty} {qty === 1 ? "Yard" : "Yards"} to Cart <ShoppingCart size={16} />
+                </>
+            )}
+        </button>
+    );
+}
 
 export default function FabricsInfoPanel({
     productInfo = {},
@@ -20,13 +76,17 @@ export default function FabricsInfoPanel({
     selectedColor,
     onColorChange,
 }) {
-    // Stepper controls exact continuous yardage directly ($O(1)$ state)
+    const navigate = useNavigate();
     const MIN_YARDS = 1;
     const [qty, setQty] = useState(MIN_YARDS);
     const [wishlisted, setWishlisted] = useState(false);
     const [added, setAdded] = useState(false);
     const [submitting, setSubmitting] = useState(false);
-    const { addToCart } = useCart()
+    // Preserves stale-RAM variant stock updates locally without mutating props or refetching
+    const [stockOverrides, setStockOverrides] = useState({});
+    const [stockAlertMsg, setStockAlertMsg] = useState("");
+    const [outOfStockModalOpen, setOutOfStockModalOpen] = useState(false);
+    const { addToCart } = useCart();
 
     const safeVariants = useMemo(
         () => (Array.isArray(variantDetails) ? variantDetails : []),
@@ -35,10 +95,12 @@ export default function FabricsInfoPanel({
 
     const availableColors = useMemo(() => {
         return safeVariants.map((v) => ({
+            id: v.id,
             color: v.color,
             color_display: v.color_display || v.color,
+            stock: stockOverrides[v.id] ?? Number(v.stock ?? 0),
         }));
-    }, [safeVariants]);
+    }, [safeVariants, stockOverrides]);
 
     const currentColorGroup = useMemo(() => {
         return (
@@ -60,32 +122,72 @@ export default function FabricsInfoPanel({
     const currentSku =
         currentColorGroup?.sku || productInfo?.sku || "MAC-FAB-MAIN";
 
-    // Stock represents total continuous yards available on the bolt
+    // Live variant bolt stock (prefers local stale-RAM override when backend rejects)
+    const rawVariantStock =
+        currentColorGroup?.stock !== undefined && currentColorGroup?.stock !== null
+            ? Number(currentColorGroup.stock)
+            : Number(productInfo?.total_stock ?? 0);
+
     const boltStock =
-        Number(currentColorGroup?.stock) || Number(productInfo?.total_stock) || 0;
-    const inStock = boltStock >= qty;
+        currentColorGroup?.id && stockOverrides[currentColorGroup.id] !== undefined
+            ? stockOverrides[currentColorGroup.id]
+            : Math.max(0, rawVariantStock);
+
+    const isOutOfStock = boltStock <= 0;
+    const isLowStock = boltStock > 0 && boltStock <= 10;
 
     const handleColorClick = (colorCode) => {
+        setStockAlertMsg("");
+        const nextVariant = safeVariants.find((v) => v.color === colorCode);
+        if (nextVariant) {
+            const nextStock =
+                stockOverrides[nextVariant.id] ?? Number(nextVariant.stock ?? 0);
+            if (nextStock > 0 && qty > nextStock) {
+                setQty(nextStock);
+            }
+        }
         if (onColorChange) onColorChange(colorCode);
     };
 
-
     const handleAddToCart = async () => {
         const variantId = currentColorGroup?.id;
-        if (!variantId || submitting) return; // Prevent duplicate clicks
+        if (!variantId || submitting || added) return;
 
+        // Soft-disabled click: inform user with PDP Out-of-Stock modal
+        if (isOutOfStock) {
+            setOutOfStockModalOpen(true);
+            return;
+        }
+
+        setStockAlertMsg("");
         setSubmitting(true);
         try {
             await addToCart(qty, variantId, "materialvariant");
             setAdded(true);
-            setTimeout(() => setAdded(false), 2000); // Reset after 2s
+            setTimeout(() => setAdded(false), 2000);
         } catch (err) {
-            console.error("Add to cart failed:", err);
+            const stockErr = parseStockError(err);
+
+            if (stockErr.isOutOfStock) {
+                setStockOverrides((prev) => ({ ...prev, [variantId]: 0 }));
+                setOutOfStockModalOpen(true);
+            } else if (stockErr.isPartialStock) {
+                const remaining = stockErr.availableStock;
+                setStockOverrides((prev) => ({ ...prev, [variantId]: remaining }));
+                setQty(remaining);
+                setStockAlertMsg(
+                    `Only ${remaining} ${remaining === 1 ? "yard" : "yards"} left on this bolt — quantity adjusted.`,
+                );
+            } else {
+                console.error("Add to cart failed:", err);
+                setStockAlertMsg(
+                    stockErr.message || "Unable to add item to cart right now.",
+                );
+            }
         } finally {
-            setSubmitting(false); // Re-enable button
+            setSubmitting(false);
         }
     };
-
 
     const labelClass = `font-sans text-xs font-semibold uppercase tracking-wide ${theme.body}`;
 
@@ -137,7 +239,7 @@ export default function FabricsInfoPanel({
                 )}
             </div>
 
-            {/* Fabric Color Swatches */}
+            {/* Fabric Color Swatches (sold-out variants remain visible in DOM) */}
             <div className="mt-6">
                 <p className={labelClass}>
                     Fabric Color:{" "}
@@ -148,6 +250,7 @@ export default function FabricsInfoPanel({
                 <div className="mt-2.5 flex flex-wrap items-center gap-2.5">
                     {availableColors.map((colorObj) => {
                         const isSelected = selectedColor === colorObj.color;
+                        const variantSoldOut = colorObj.stock <= 0;
                         const hex = COLOR_HEX_MAP[colorObj.color?.toUpperCase()] || "#333333";
                         return (
                             <button
@@ -155,54 +258,88 @@ export default function FabricsInfoPanel({
                                 type="button"
                                 onClick={() => handleColorClick(colorObj.color)}
                                 aria-pressed={isSelected}
-                                className={`flex min-h-[2.5rem] items-center gap-2 rounded-full border px-3.5 py-1.5 font-sans text-xs font-semibold transition-all duration-150 ${focusRing} ${isSelected
-                                    ? "border-[#FFB400] bg-[#FFB400]/15 text-[#FFB400] ring-2 ring-[#FFB400]/30"
-                                    : theme.chip
-                                    }`}
+                                className={`flex min-h-[2.5rem] items-center gap-2 rounded-full border px-3.5 py-1.5 font-sans text-xs font-semibold transition-all duration-150 cursor-pointer ${focusRing} ${
+                                    isSelected
+                                        ? variantSoldOut
+                                            ? "border-red-500/70 bg-red-500/10 text-red-400 ring-2 ring-red-500/20"
+                                            : "border-[#FFB400] bg-[#FFB400]/15 text-[#FFB400] ring-2 ring-[#FFB400]/30"
+                                        : variantSoldOut
+                                            ? "border-white/10 text-white/40 hover:border-white/25"
+                                            : theme.chip
+                                }`}
                             >
                                 <span
                                     className="h-4 w-4 shrink-0 rounded-full border border-white/20"
                                     style={{ backgroundColor: hex }}
                                 />
-                                <span>{colorObj.color_display}</span>
+                                <span className={variantSoldOut ? "line-through" : ""}>
+                                    {colorObj.color_display}
+                                </span>
                             </button>
                         );
                     })}
                 </div>
             </div>
 
-            {/* Continuous Yardage Controller */}
-            <div className="mt-6">
-                <div className="flex items-center justify-between">
-                    <p className={labelClass}>
-                        Quantity:{" "}
-                        <span className={`font-normal normal-case ${theme.strong}`}>
-                            {qty} {qty === 1 ? "Yard" : "Yards"} (Continuous Cut)
-                        </span>
+            {/* High-Legibility Stock Status Banner */}
+            <div role="status" aria-live="polite" className="mt-5">
+                {isOutOfStock ? (
+                    <p className="inline-flex items-center gap-2 rounded-md border border-red-500/30 bg-red-500/10 px-3 py-1.5 font-sans text-sm sm:text-base font-semibold text-red-500">
+                        ✕ Out of Stock
                     </p>
-                    <span className={`font-sans text-xs ${theme.muted}`}>
-                        Available on bolt: {boltStock} yards
+                ) : isLowStock ? (
+                    <p className="inline-flex items-center gap-2 rounded-md border border-red-500/30 bg-red-500/10 px-3 py-1.5 font-sans text-sm sm:text-base font-semibold text-red-500">
+                        &#9679; Only {boltStock} {boltStock === 1 ? "yard" : "yards"} left on bolt
+                    </p>
+                ) : (
+                    <p className="font-sans text-sm sm:text-base font-semibold text-emerald-400">
+                        ✓ Available on bolt: {boltStock} yards
+                    </p>
+                )}
+            </div>
+
+            {/* Continuous Yardage Controller */}
+            <div className="mt-5">
+                <p className={labelClass}>
+                    Quantity:{" "}
+                    <span className={`font-normal normal-case ${theme.strong}`}>
+                        {qty} {qty === 1 ? "Yard" : "Yards"} (Continuous Cut)
                     </span>
-                </div>
+                </p>
 
                 <div className="mt-3 flex items-center gap-4">
                     <div className={`flex items-center rounded-md border ${theme.field}`}>
                         <button
                             type="button"
                             aria-label="Decrease yards"
+                            disabled={isOutOfStock || qty <= MIN_YARDS}
                             onClick={() => setQty((q) => Math.max(MIN_YARDS, q - 1))}
-                            className={`flex h-11 w-11 items-center justify-center opacity-70 hover:text-[#FFB400] hover:opacity-100 ${focusRing}`}
+                            className={`flex h-11 w-11 items-center justify-center transition-opacity ${focusRing} ${
+                                isOutOfStock || qty <= MIN_YARDS
+                                    ? "opacity-30 cursor-not-allowed"
+                                    : "opacity-75 hover:text-[#FFB400] hover:opacity-100 cursor-pointer"
+                            }`}
                         >
                             <Minus size={14} />
                         </button>
-                        <span className={`w-12 text-center font-sans text-sm font-semibold ${theme.strong}`} aria-live="polite">
+                        <span
+                            className={`w-12 text-center font-sans text-sm font-semibold ${theme.strong}`}
+                            aria-live="polite"
+                        >
                             {qty}
                         </span>
                         <button
                             type="button"
                             aria-label="Increase yards"
-                            onClick={() => setQty((q) => Math.min(boltStock || 100, q + 1))}
-                            className={`flex h-11 w-11 items-center justify-center opacity-70 hover:text-[#FFB400] hover:opacity-100 ${focusRing}`}
+                            disabled={isOutOfStock || qty >= boltStock}
+                            onClick={() =>
+                                setQty((q) => (boltStock > 0 ? Math.min(boltStock, q + 1) : q))
+                            }
+                            className={`flex h-11 w-11 items-center justify-center transition-opacity ${focusRing} ${
+                                isOutOfStock || qty >= boltStock
+                                    ? "opacity-30 cursor-not-allowed"
+                                    : "opacity-75 hover:text-[#FFB400] hover:opacity-100 cursor-pointer"
+                            }`}
                         >
                             <Plus size={14} />
                         </button>
@@ -214,9 +351,21 @@ export default function FabricsInfoPanel({
                 </div>
             </div>
 
+            {stockAlertMsg && (
+                <div
+                    role="alert"
+                    className="mt-4 flex items-center gap-2 rounded-lg border border-red-500/30 bg-red-500/10 px-3.5 py-2.5 font-sans text-xs font-medium text-red-400"
+                >
+                    <AlertCircle size={15} className="shrink-0" />
+                    <span>{stockAlertMsg}</span>
+                </div>
+            )}
+
             {/* Live Order Total Banner */}
             <div className={`mt-5 flex items-center justify-between rounded-lg border p-3.5 ${theme.card}`}>
-                <span className={`font-sans text-xs uppercase tracking-wide ${theme.muted}`}>Total Price:</span>
+                <span className={`font-sans text-xs uppercase tracking-wide ${theme.muted}`}>
+                    Total Price:
+                </span>
                 <span className="font-display text-2xl text-[#FFB400]">
                     {formatNaira(totalPrice)}
                 </span>
@@ -224,32 +373,13 @@ export default function FabricsInfoPanel({
 
             {/* Action Buttons */}
             <div className="mt-5 flex flex-col gap-3">
-
-                <button
-                    type="button"
+                <FabricAddToCartButton
+                    isOutOfStock={isOutOfStock}
+                    submitting={submitting}
+                    added={added}
+                    qty={qty}
                     onClick={handleAddToCart}
-                    disabled={!inStock || submitting || added}
-                    aria-busy={submitting}
-                    className={`flex items-center justify-center gap-2 rounded-md py-3.5 font-sans text-sm cursor-pointer font-semibold transition-all duration-200 ${focusRing} ${!inStock
-                            ? "cursor-not-allowed bg-neutral-800 text-neutral-500"
-                            : added
-                                ? "bg-emerald-600 text-white"
-                                : submitting
-                                    ? "cursor-wait bg-[#FFB400]/75 text-[#0F0F0F]"
-                                    : "bg-[#FFB400] text-[#0F0F0F] hover:scale-[1.01] hover:bg-[#FFB400]/90"
-                        }`}
-                >
-                    {submitting ? (
-                        <>
-                            <Loader2 size={16} className="animate-spin" />
-                            <span>Adding to Cart...</span>
-                        </>
-                    ) : added ? (
-                        <>Added to Cart! <Check size={16} /></>
-                    ) : (
-                        <>Add {qty} {qty === 1 ? "Yard" : "Yards"} to Cart <ShoppingCart size={16} /></>
-                    )}
-                </button>
+                />
             </div>
 
             {/* Wishlist & Share */}
@@ -276,40 +406,45 @@ export default function FabricsInfoPanel({
                 <div className="mx-auto flex max-w-xl items-center gap-4">
                     <div className="min-w-0">
                         <p className={`truncate font-sans text-[11px] ${theme.muted}`}>
-                            {qty} {qty === 1 ? "Yard" : "Yards"} &bull; {currentColorGroup?.color_display || selectedColor}
+                            {qty} {qty === 1 ? "Yard" : "Yards"} &bull;{" "}
+                            {currentColorGroup?.color_display || selectedColor}
                         </p>
                         <p className="font-display text-xl leading-tight text-[#FFB400]">
                             {formatNaira(totalPrice)}
                         </p>
                     </div>
 
-                    <button
-                        type="button"
+                    <FabricAddToCartButton
+                        compact
+                        isOutOfStock={isOutOfStock}
+                        submitting={submitting}
+                        added={added}
+                        qty={qty}
                         onClick={handleAddToCart}
-                        disabled={!inStock || submitting || added}
-                        aria-busy={submitting}
-                        className={`ml-auto flex shrink-0 items-center justify-center gap-2 rounded-md px-5 py-3 font-sans text-sm cursor-pointer font-semibold transition-all duration-200 ${focusRing} ${!inStock
-                            ? "cursor-not-allowed bg-neutral-800 text-neutral-500"
-                            : added
-                                ? "bg-emerald-600 text-white"
-                                : submitting
-                                    ? "cursor-wait bg-[#FFB400]/75 text-[#0F0F0F]"
-                                    : "bg-[#FFB400] text-[#0F0F0F] hover:bg-[#FFB400]/90"
-                            }`}
-                    >
-                        {submitting ? (
-                            <>
-                                <Loader2 size={16} className="animate-spin" />
-                                <span>Adding...</span>
-                            </>
-                        ) : added ? (
-                            <>Added <Check size={16} /></>
-                        ) : (
-                            <>Add to Cart <ShoppingCart size={16} /></>
-                        )}
-                    </button>
+                    />
                 </div>
             </div>
+
+            {/* Out-of-Stock PDP Modal */}
+            <StockModal
+                isOpen={outOfStockModalOpen}
+                onClose={() => setOutOfStockModalOpen(false)}
+                title="Variant Out of Stock"
+                message={`${productInfo?.name || "This fabric"} (${
+                    currentColorGroup?.color_display || selectedColor || "selected color"
+                }) has been completely bought out and is currently out of stock.`}
+                secondaryAction={{
+                    label: "Choose Another Variant",
+                    onClick: () => setOutOfStockModalOpen(false),
+                }}
+                primaryAction={{
+                    label: "Proceed to Cart",
+                    onClick: () => {
+                        setOutOfStockModalOpen(false);
+                        navigate("/cart");
+                    },
+                }}
+            />
         </div>
     );
 }

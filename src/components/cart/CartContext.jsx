@@ -83,10 +83,10 @@ export function CartProvider({ children }) {
 
         try {
             await apiClient.delete(ENDPOINTS.CART_MANAGE(itemId));
-            await refreshCart();
         } catch (err) {
             console.error("Failed to remove item:", err);
         } finally {
+            await refreshCart();
             mutatingRef.current = false;
             setPendingAction(null);
         }
@@ -103,10 +103,10 @@ export function CartProvider({ children }) {
 
         try {
             await apiClient.patch(ENDPOINTS.CART_MANAGE(itemId), { quantity: newQuantity });
-            await refreshCart();
         } catch (err) {
             console.error("Failed to update quantity:", err);
         } finally {
+            await refreshCart();
             mutatingRef.current = false;
             setPendingAction(null);
         }

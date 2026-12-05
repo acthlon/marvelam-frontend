@@ -7,11 +7,13 @@ import {
 } from "lucide-react";
 
 import formatNaira from "../../utils/formatNaira";
+import { getCartItemStockState } from "../../utils/stock";
 import { useCart } from "./CartContext";
 
 function QuantityStepper({
   quantity,
-  isMutating,
+  disableDecrement,
+  disableIncrement,
   isDecrementing,
   isIncrementing,
   onDecrement,
@@ -23,24 +25,22 @@ function QuantityStepper({
 
   return (
     <div
-      className={`flex items-center rounded-md border transition-colors ${
-        isDecrementing || isIncrementing
-          ? "border-[#FFB400]/50 bg-[#FFB400]/5"
-          : "border-white/15 bg-white/[0.02]"
-      }`}
+      className={`flex items-center rounded-md border transition-colors ${isDecrementing || isIncrementing
+        ? "border-[#FFB400]/50 bg-[#FFB400]/5"
+        : "border-white/15 bg-white/[0.02]"
+        }`}
     >
       <button
         type="button"
-        disabled={isMutating}
+        disabled={disableDecrement}
         onClick={onDecrement}
         aria-label="Decrease quantity"
-        className={`flex ${btnSize} items-center justify-center transition-colors ${
-          isDecrementing
-            ? "text-[#FFB400] cursor-wait"
-            : isMutating
-            ? "text-white/30 cursor-not-allowed"
+        className={`flex ${btnSize} items-center justify-center transition-colors ${isDecrementing
+          ? "text-[#FFB400] cursor-wait"
+          : disableDecrement
+            ? "text-white/25 cursor-not-allowed"
             : "text-white/70 hover:text-[#FFB400] cursor-pointer"
-        }`}
+          }`}
       >
         {isDecrementing ? (
           <Loader2 size={iconSize} className="animate-spin" />
@@ -50,25 +50,23 @@ function QuantityStepper({
       </button>
 
       <span
-        className={`${compact ? "w-6 text-xs font-medium" : "w-7 text-sm"} text-center font-sans text-white transition-opacity ${
-          isDecrementing || isIncrementing ? "opacity-50" : "opacity-100"
-        }`}
+        className={`${compact ? "w-6 text-xs font-medium" : "w-7 text-sm"} text-center font-sans text-white transition-opacity ${isDecrementing || isIncrementing ? "opacity-50" : "opacity-100"
+          }`}
       >
         {quantity}
       </span>
 
       <button
         type="button"
-        disabled={isMutating}
+        disabled={disableIncrement}
         onClick={onIncrement}
         aria-label="Increase quantity"
-        className={`flex ${btnSize} items-center justify-center transition-colors ${
-          isIncrementing
-            ? "text-[#FFB400] cursor-wait"
-            : isMutating
-            ? "text-white/30 cursor-not-allowed"
+        className={`flex ${btnSize} items-center justify-center transition-colors ${isIncrementing
+          ? "text-[#FFB400] cursor-wait"
+          : disableIncrement
+            ? "text-white/25 cursor-not-allowed"
             : "text-white/70 hover:text-[#FFB400] cursor-pointer"
-        }`}
+          }`}
       >
         {isIncrementing ? (
           <Loader2 size={iconSize} className="animate-spin" />
@@ -88,13 +86,12 @@ function DeleteButton({ isMutating, isDeleting, onDelete, className = "" }) {
       onClick={onDelete}
       aria-label="Remove item"
       title={isDeleting ? "Removing item..." : "Remove item"}
-      className={`transition-colors ${
-        isDeleting
-          ? "text-red-400 cursor-wait"
-          : isMutating
+      className={`transition-colors ${isDeleting
+        ? "text-red-400 cursor-wait"
+        : isMutating
           ? "text-red-400/30 cursor-not-allowed"
           : "text-red-400 hover:text-red-500 cursor-pointer"
-      } ${className}`}
+        } ${className}`}
     >
       {isDeleting ? (
         <Loader2 size={16} className="animate-spin" />
@@ -103,6 +100,34 @@ function DeleteButton({ isMutating, isDeleting, onDelete, className = "" }) {
       )}
     </button>
   );
+}
+
+function StockBadge({ isOutOfStock, isOverLimit, isLowStock, availableStock }) {
+  if (isOutOfStock) {
+    return (
+      <span className="mt-1.5 inline-block rounded border border-red-500/40 bg-red-500/15 px-2 py-0.5 font-sans text-xs font-semibold text-red-400">
+        Out of Stock
+      </span>
+    );
+  }
+
+  if (isOverLimit) {
+    return (
+      <span className="mt-1.5 inline-block rounded border border-red-500/40 bg-red-500/15 px-2 py-0.5 font-sans text-xs font-semibold text-red-400">
+        Only {availableStock} left in stock — reduce quantity
+      </span>
+    );
+  }
+
+  if (isLowStock) {
+    return (
+      <span className="mt-1.5 inline-block font-sans text-xs font-semibold text-red-400">
+        Only {availableStock} left in stock
+      </span>
+    );
+  }
+
+  return null;
 }
 
 export default function CartItem({ item }) {
@@ -115,38 +140,57 @@ export default function CartItem({ item }) {
   const isIncrementing = isThisItemPending && pendingAction?.type === "inc";
   const isDeleting = isThisItemPending && pendingAction?.type === "delete";
 
+  const {
+    availableStock,
+    isOutOfStock,
+    isOverLimit,
+    isAtMax,
+    isLowStock,
+  } = getCartItemStockState(item);
+
+  const disableDecrement = isMutating || isOutOfStock;
+  const disableIncrement = isMutating || isOutOfStock || isAtMax;
+
   const handleDeleteCartItem = () => {
     if (!itemId || isMutating) return;
     removeCartItem(itemId);
   };
 
   const handleUpdateQuantity = (delta) => {
-    if (!itemId || isMutating) return;
-    const newQuantity = Number(item.quantity || 1) + delta;
+    if (!itemId || isMutating || isOutOfStock) return;
+    if (delta > 0 && isAtMax) return;
+
+    const newQuantity =
+      isOverLimit && delta < 0
+        ? availableStock
+        : Number(item.quantity || 1) + delta;
+
     if (newQuantity <= 0) {
       return removeCartItem(itemId);
     }
     updateCartQuantity(itemId, newQuantity, delta > 0 ? "inc" : "dec");
   };
 
+  const inactiveContentClass = isOutOfStock ? "opacity-45" : "";
+
   return (
     <div
-      className={`grid grid-cols-[80px_1fr] gap-3.5 border-b border-white/10 py-5 last:border-none sm:grid-cols-[80px_1fr_100px_120px_110px_130px] sm:items-center sm:gap-6 transition-opacity duration-200 ${
-        isDeleting ? "opacity-50" : "opacity-100"
-      }`}
+      className={`grid grid-cols-[80px_1fr] gap-3.5 border-b border-white/10 py-5 last:border-none sm:grid-cols-[80px_1fr_100px_120px_110px_130px] sm:items-center sm:gap-6 transition-opacity duration-200 ${isDeleting ? "opacity-50" : "opacity-100"
+        }`}
     >
       {/* 1. Thumbnail Column */}
       <img
         src={item.image || `https://picsum.photos/seed/${item.id}/300/380`}
         alt={item.name}
-        className="h-24 w-20 rounded-lg bg-neutral-200 object-cover shadow-sm"
+        className={`h-24 w-20 rounded-lg bg-neutral-200 object-cover shadow-sm ${isOutOfStock ? "grayscale opacity-50" : ""
+          }`}
       />
 
       {/* 2. Fluid Content Track: Product Info & Mobile Adaptive Controls */}
       <div className="min-w-0 flex flex-col justify-between">
         {/* Product Title & Mobile Delete Button */}
         <div className="flex items-start justify-between gap-2">
-          <div className="min-w-0">
+          <div className={`min-w-0 ${inactiveContentClass}`}>
             <h3 className="font-sans text-sm font-medium text-[#F9FAFB] line-clamp-1 sm:text-base">
               {item.name}
             </h3>
@@ -163,8 +207,15 @@ export default function CartItem({ item }) {
           />
         </div>
 
+        <StockBadge
+          isOutOfStock={isOutOfStock}
+          isOverLimit={isOverLimit}
+          isLowStock={isLowStock}
+          availableStock={availableStock}
+        />
+
         {/* Mobile Price & Discount Badges */}
-        <div className="mt-2 flex flex-wrap items-baseline gap-2 sm:hidden">
+        <div className={`mt-2 flex flex-wrap items-baseline gap-2 sm:hidden ${inactiveContentClass}`}>
           <span className="font-sans text-sm font-semibold text-[#FFB400]">
             {formatNaira(item.discounted_price)}
           </span>
@@ -185,7 +236,8 @@ export default function CartItem({ item }) {
           <QuantityStepper
             compact
             quantity={item.quantity}
-            isMutating={isMutating}
+            disableDecrement={disableDecrement}
+            disableIncrement={disableIncrement}
             isDecrementing={isDecrementing}
             isIncrementing={isIncrementing}
             onDecrement={() => handleUpdateQuantity(-1)}
@@ -193,13 +245,13 @@ export default function CartItem({ item }) {
           />
 
           {/* Mobile Financial Breakdown */}
-          <div className="text-right">
+          <div className={`text-right ${inactiveContentClass}`}>
             <p className="font-sans text-[11px] text-white/50">
               Subtotal:{" "}
               <span className="text-white/80">
                 {formatNaira(
                   Number(item.actual_price || item.discounted_price || 0) *
-                    Number(item.quantity || 1),
+                  Number(item.quantity || 1),
                 )}
               </span>
             </p>
@@ -222,7 +274,7 @@ export default function CartItem({ item }) {
       </div>
 
       {/* 3. Desktop Unit Price (Hidden on Mobile) */}
-      <div className="hidden flex-col items-end sm:flex text-right">
+      <div className={`hidden flex-col items-end sm:flex text-right ${inactiveContentClass}`}>
         <p className="font-sans text-sm font-semibold text-white/80">
           {formatNaira(item.discounted_price)}
         </p>
@@ -242,7 +294,8 @@ export default function CartItem({ item }) {
       <div className="hidden justify-center sm:flex">
         <QuantityStepper
           quantity={item.quantity}
-          isMutating={isMutating}
+          disableDecrement={disableDecrement}
+          disableIncrement={disableIncrement}
           isDecrementing={isDecrementing}
           isIncrementing={isIncrementing}
           onDecrement={() => handleUpdateQuantity(-1)}
@@ -251,18 +304,18 @@ export default function CartItem({ item }) {
       </div>
 
       {/* 5. Desktop Subtotal (Hidden on Mobile) */}
-      <div className="hidden flex-col items-end sm:flex text-right">
+      <div className={`hidden flex-col items-end sm:flex text-right ${inactiveContentClass}`}>
         <p className="font-sans text-sm text-white/70">
           {formatNaira(
             Number(item.actual_price || item.discounted_price || 0) *
-              Number(item.quantity || 1),
+            Number(item.quantity || 1),
           )}
         </p>
       </div>
 
       {/* 6. Desktop Total + Trash Action (Hidden on Mobile) */}
       <div className="hidden items-center justify-end gap-3 sm:flex">
-        <p className="font-sans text-sm font-semibold text-[#F9FAFB]">
+        <p className={`font-sans text-sm font-semibold text-[#F9FAFB] ${inactiveContentClass}`}>
           {formatNaira(item.item_subtotal_price)}
         </p>
         <DeleteButton
