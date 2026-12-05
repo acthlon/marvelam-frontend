@@ -14,7 +14,11 @@ import {
 import { useState, useMemo } from "react";
 import { useNavigate } from "react-router";
 import { theme, COLOR_HEX_MAP, focusRing } from "../../utils/theme";
-import { parseStockError } from "../../utils/stock";
+import {
+    parseStockError,
+    getInCartQuantity,
+    resolvePartialStockFeedback,
+} from "../../utils/stock";
 import { useCart } from "../cart/CartContext";
 import StockModal from "../common/StockModal";
 
@@ -86,7 +90,7 @@ export default function FabricsInfoPanel({
     const [stockOverrides, setStockOverrides] = useState({});
     const [stockAlertMsg, setStockAlertMsg] = useState("");
     const [outOfStockModalOpen, setOutOfStockModalOpen] = useState(false);
-    const { addToCart } = useCart();
+    const { addToCart, cartItems } = useCart();
 
     const safeVariants = useMemo(
         () => (Array.isArray(variantDetails) ? variantDetails : []),
@@ -173,11 +177,26 @@ export default function FabricsInfoPanel({
                 setOutOfStockModalOpen(true);
             } else if (stockErr.isPartialStock) {
                 const remaining = stockErr.availableStock;
+                const inCartQty = getInCartQuantity(cartItems, {
+                    variantId,
+                    sku: currentSku,
+                    name: productInfo?.name,
+                    color: selectedColor,
+                    colorDisplay:
+                        currentColorGroup?.color_display || selectedColor,
+                });
+                const { nextQty, alertMessage } = resolvePartialStockFeedback({
+                    availableStock: remaining,
+                    inCartQty,
+                    requestedQty: qty,
+                    serverMessage: stockErr.message,
+                    unitSingular: "yard",
+                    unitPlural: "yards",
+                });
+
                 setStockOverrides((prev) => ({ ...prev, [variantId]: remaining }));
-                setQty(remaining);
-                setStockAlertMsg(
-                    `Only ${remaining} ${remaining === 1 ? "yard" : "yards"} left on this bolt — quantity adjusted.`,
-                );
+                if (nextQty !== null) setQty(nextQty);
+                setStockAlertMsg(alertMessage);
             } else {
                 console.error("Add to cart failed:", err);
                 setStockAlertMsg(

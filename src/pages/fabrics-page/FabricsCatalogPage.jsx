@@ -1,9 +1,9 @@
 import { useState, useEffect } from "react";
-import axios from "axios";
-
 import ToolBarAndGrid from "../../components/catalog/ToolBarAndGrid";
 import PageHero from "../../components/catalog/PageHero";
 import Sidebar from "../../components/catalog/SideBar";
+
+import apiClient, {ENDPOINTS}  from "../../utils/client"
 
 export default function FabricsCatalog() {
   const [catalogData, setCatalogData] = useState({
@@ -20,7 +20,7 @@ export default function FabricsCatalog() {
   const [maxPrice, setMaxPrice] = useState(200000);
 
   const loadCatalogData = async () => {
-    const response = await axios.get("/api/v1/materials/");
+    const response = await apiClient.get(ENDPOINTS.MATERIALS);
     setCatalogData(response.data);
   };
 

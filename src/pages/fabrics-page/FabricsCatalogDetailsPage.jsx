@@ -1,66 +1,60 @@
 import { theme } from "../../utils/theme"
 
 import { useState, useEffect, useMemo } from "react";
-import { useLocation, useNavigate } from "react-router";
-import axios from "axios";
+import { useParams, useNavigate } from "react-router";
+
 import {
   ChevronRight,
 } from "lucide-react";
 
 import FabricsInfoPanel from "../../components/catalog-item-details/FabricsInfoPanel"
-import toRelativePath from "../../utils/relativePath";
 import Gallery from "../../components/catalog-item-details/Gallery";
 import TabsSection from "../../components/catalog-item-details/TabSection";
 import RelatedItems from "../../components/common/RelatedItems";
+import apiClient, {ENDPOINTS} from "../../utils/client"
+
 
 export default function FabricsCatalogDetailsPage({ onBackToCatalog }) {
   const [data, setData] = useState({});
   const [selectedColor, setSelectedColor] = useState(null);
   const [cartCount, setCartCount] = useState(0);
   const [loading, setLoading] = useState(true);
+  const { slug, id } = useParams()
 
-  const location = useLocation();
   const navigate = useNavigate();
-
-  // Defend against null location.state ($O(1)$)
-  const rawUrl = location?.state?.itemDetailUrl;
-  const detailUrl = rawUrl ? toRelativePath(rawUrl) : "";
 
   useEffect(() => {
     let isSubscribed = true;
 
     const loadData = async () => {
+
+      if (!slug || !id) {
+        if (isSubscribed) setLoading(false);
+        return;
+      }
+
       setLoading(true);
       try {
-        let endpoint = detailUrl;
 
-        // Graceful fallback for direct navigation/reload without state
-        if (!endpoint) {
-          const fallbackRes = await axios.get("/api/v1/materials/");
-          const firstItem = fallbackRes.data?.results?.[0] || fallbackRes.data?.[0];
-          if (firstItem?.item_detail_url) {
-            endpoint = toRelativePath(firstItem.item_detail_url);
-          }
-        }
-
-        if (endpoint) {
-          const response = await axios.get(endpoint);
+        if (slug && id) {
+          const response = await apiClient.get(ENDPOINTS.FABRICS_DETAIL_URL(slug, id));
           if (isSubscribed) {
             setData(response.data || {});
           }
         }
       } catch (err) {
-        console.error("Failed to load fabric detail data:", err);
+        console.error("Failed to load fabricse detail data:", err);
       } finally {
         if (isSubscribed) setLoading(false);
       }
     };
 
     loadData();
+
     return () => {
       isSubscribed = false;
     };
-  }, [detailUrl]);
+  }, [slug, id]);
 
   const {
     material_info: productInfo = {},

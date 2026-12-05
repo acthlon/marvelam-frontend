@@ -27,6 +27,9 @@ export const ENDPOINTS = {
     ORDERS: "api/v1/orders/index/",
     ORDER_DETAILS: (orderNumber) => `api/v1/orders/${orderNumber}/details/`,
     PRODUCTS: "api/v1/products/",
+    PRODUCT_DETAIL_URL: (slug, id) => `api/v1/products/${slug}/${id}/`,
+    MATERIALS: "api/v1/materials/",
+    FABRICS_DETAIL_URL: (slug, id) => `api/v1/materials/${slug}/${id}/`,
     CART: "api/v1/cart/",
     CART_ADD: "api/v1/cart/add/",
     CART_MANAGE: (itemId) => `api/v1/cart/${itemId}/manage/`

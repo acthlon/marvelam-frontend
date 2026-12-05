@@ -5,9 +5,9 @@ import axios from "axios";
 import ToolBarAndGrid from "../../components/catalog/ToolBarAndGrid";
 import PageHero from "../../components/catalog/PageHero";
 import Sidebar from "../../components/catalog/SideBar";
+import apiClient, {ENDPOINTS} from "../../utils/client"
 
-
-function DressesCatalog() {
+function ReadyMadeCatalogPage() {
   const [catalogData, setCatalogData] = useState({
     count: 0,
     next: null,
@@ -27,7 +27,7 @@ function DressesCatalog() {
     try {
 
       setError(null);
-      const response = await axios.get("/api/v1/products/");
+      const response = await apiClient.get(ENDPOINTS.PRODUCTS);
       setCatalogData(response.data);
     } catch (err) {
       console.error(
@@ -67,4 +67,4 @@ function DressesCatalog() {
   );
 }
 
-export default DressesCatalog;
+export default ReadyMadeCatalogPage;

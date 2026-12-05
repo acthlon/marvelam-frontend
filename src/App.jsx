@@ -1,7 +1,7 @@
 import "./App.css";
 import HomePage from "./pages/homepage/HomePage";
 import { Routes, Route } from "react-router";
-import DressesCatalog from "./pages/dress-catalog-page/DressCatalogPage";
+import ReadyMadeCatalogPage from "./pages/ready-made-catalog-page/ReadyMadeCatalogPage";
 import FabricsCatalogPage from "./pages/fabrics-page/FabricsCatalogPage";
 import NewArrivalPage from "./pages/new-arrivals-page/NewArrivals";
 import TrackingPage from "./pages/track-page/TrackPage";
@@ -9,11 +9,12 @@ import CartPage from "./pages/cart-page/CartPage";
 import FabricsCatalogDetailsPage from "./pages/fabrics-page/FabricsCatalogDetailsPage";
 import AppLayout from "./components/layout/AppLayout";
 import AboutPage from "./pages/about-page/About";
-import DressCatalogDetailsPage from "./pages/dress-catalog-page/DressCatalogDetailsPage";
+import ReadyMadeCatalogDetailsPage from "./pages/ready-made-catalog-page/ReadyMadeCatalogDetailsPage";
 import OrderHistory from "./pages/order/OrderHistory";
 import { SignUp, Login, ForgotPassword, PasswordReset } from "./pages/auth";
 import ScrollToTop from "./components/common/ScrollToTop";
-
+import CheckOutPage from "./pages/checkout/CheckOutPage";
+import AccountProfilePage from "./pages/account/AcccountProfilePage"
 
 
 function App() {
@@ -28,21 +29,21 @@ function App() {
         <Route path="/password-reset" element={<PasswordReset />} />
         <Route path="/password-reset/:userId/:token" element={<PasswordReset />} />
 
+        <Route path="/checkout" element={<CheckOutPage />} />
+
         <Route element={<AppLayout />}>
           <Route index element={<HomePage />} />
-          <Route path="/ready-made" element={<DressesCatalog />} />
+          <Route path="/ready-made" element={<ReadyMadeCatalogPage />} />
           <Route path="/fabrics" element={<FabricsCatalogPage />} />
           <Route path="/new-arrivals" element={<NewArrivalPage />} />
           <Route path="/track" element={<TrackingPage />} />
           <Route path="/cart" element={<CartPage />} />
           <Route path="/about" element={<AboutPage />} />
-          <Route
-            path="/fabrics/details"
-            element={<FabricsCatalogDetailsPage />}
-          />
-          <Route path="/dress/details" element={<DressCatalogDetailsPage />} />
+          <Route path="/fabrics/:slug/:id" element={<FabricsCatalogDetailsPage />} />
+          <Route path="/ready-made/:slug/:id" element={<ReadyMadeCatalogDetailsPage />} />
+         
+          <Route path="/account" element={<AccountProfilePage />} />
           <Route path="/account/orders" element={<OrderHistory />} />
-
         </Route>
       </Routes>
     </>

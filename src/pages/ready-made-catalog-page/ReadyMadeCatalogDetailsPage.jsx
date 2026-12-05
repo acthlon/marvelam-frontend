@@ -1,81 +1,88 @@
 import { useState, useEffect, useMemo } from "react";
+import {  useNavigate, useParams} from "react-router";
+
 import { ChevronRight } from "lucide-react";
-import TabsSection from "../../components/catalog-item-details/TabSection";
-import Gallery from "../../components/catalog-item-details/Gallery";
-import { useLocation } from "react-router";
-import axios from "axios";
-import toRelativePath from "../../utils/relativePath";
 
 import ReadyMadeInfoPanel from "../../components/catalog-item-details/ReadyMadeInfoPanel";
-
+import Gallery from "../../components/catalog-item-details/Gallery";
+import TabsSection from "../../components/catalog-item-details/TabSection";
 import RelatedItems from "../../components/common/RelatedItems";
 import { theme } from "../../utils/theme";
+import apiClient, {ENDPOINTS} from "../../utils/client"
 
-export default function DressCatalogDetailsPage({ onBackToCatalog = () => {} }) {
-  const [data, setData] = useState([]);
+
+export default function ReadyMadeCatalogDetailsPage({ onBackToCatalog }) {
+  const [data, setData] = useState({});
   const [selectedColor, setSelectedColor] = useState(null);
-  const [cartCount, setCartCount] = useState(0);
+  const [loading, setLoading] = useState(true);
 
-  const groupedVariantSizes = null;
+  const {slug,id} = useParams()
+ 
+  const navigate = useNavigate();
 
-  const location = useLocation();
+  useEffect(() => {
+    let isSubscribed = true;
 
-  const rawUrl = location?.state.itemDetailUrl;
-  const detailUrl = toRelativePath(rawUrl);
-  console.log(detailUrl);
+    const loadData = async () => {
+           
+      if (!slug || !id) {
+        if (isSubscribed) setLoading(false);
+        return;
+      }
 
-  const loadData = async () => {
-    const response = await axios.get(detailUrl);
-    setData(response.data);
-    // console.log(response.data);
-  };
+      setLoading(true);
+      try {
+
+        if (slug && id) {
+          const response = await apiClient.get(ENDPOINTS.PRODUCT_DETAIL_URL(slug,id));
+          if (isSubscribed) {
+            setData(response.data || {});
+          }
+        }
+      } catch (err) {
+        console.error("Failed to load ready-made detail data:", err);
+      } finally {
+        if (isSubscribed) setLoading(false);
+      }
+    };
+
+    loadData();
+
+    return () => {
+      isSubscribed = false;
+    };
+  }, [slug,id]);
 
   const {
     product_info: productInfo = {},
     videos: rawVideos = [],
     similar_products: similarProducts = [],
     reviews_data: reviewsData = {},
-    add_to_cart_url: addToCartUrl = "",
     variant_details: variantDetails = [],
     fabric_care: fabricCare = "",
-    details: details = "",
+    details = "",
   } = data;
 
-  // Guarantees an Array even if the backend returns `videos: null` or omits it
+  // Normalize videos to an Array even if the backend returns null or omits it
   const videos = Array.isArray(rawVideos) ? rawVideos : [];
 
-  useEffect(() => {
-    loadData();
-  }, []);
-
-  // Dummy cart: just counts what was added. Replace with your real cart call.
-  const handleAddToCart = (item, options) => {
-    setCartCount((c) => c + (options?.quantity || 1));
-    console.log("add to cart", item, options);
-  };
-
-  // Color codes from variantDetails
   const colorKeys = useMemo(
-    () => variantDetails.map((variant) => variant.color),
-
+    () => variantDetails.map((variant) => variant.color).filter(Boolean),
     [variantDetails],
   );
 
-  useEffect(() => {
-    if (
-      colorKeys.length > 0 &&
-      (!selectedColor || !colorKeys.includes(selectedColor))
-    ) {
-      setSelectedColor(colorKeys[0]);
-    }
-  }, [colorKeys, selectedColor]);
+  // Derive active color safely without cascading state when colorKeys match
+  const activeColor =
+    selectedColor && colorKeys.includes(selectedColor)
+      ? selectedColor
+      : colorKeys[0] || null;
 
-  // Gallery images for the selected color, primary image first
   const galleryImages = useMemo(() => {
-    const group = variantDetails.find(
-      (variant) => variant.color === selectedColor,
-    );
+    const group =
+      variantDetails.find((variant) => variant.color === activeColor) ||
+      variantDetails[0];
     const list = [];
+
     [...(group?.images || [])]
       .sort((a, b) => {
         if (a.is_primary && !b.is_primary) return -1;
@@ -86,14 +93,39 @@ export default function DressCatalogDetailsPage({ onBackToCatalog = () => {} }) 
         const url = typeof img === "string" ? img : img?.image;
         if (url && !list.includes(url)) list.push(url);
       });
-    if (list.length === 0)
-      list.push(`https://picsum.photos/seed/${productInfo.id}/700/900`);
+
+    if (list.length === 0) {
+      list.push(
+        `https://picsum.photos/seed/${productInfo?.id || "fallback-ready-made"}/700/900`,
+      );
+    }
+
     return list;
-  }, [selectedColor, variantDetails, productInfo.id]);
+  }, [activeColor, variantDetails, productInfo?.id]);
+
+  const handleBack = () => {
+    if (onBackToCatalog) {
+      onBackToCatalog();
+    } else {
+      navigate("/ready-made");
+    }
+  };
+
+  if (loading) {
+    return (
+      <div
+        className={`min-h-screen font-sans flex items-center justify-center ${theme.page}`}
+      >
+        <p className="text-[#FFB400] text-sm tracking-widest uppercase animate-pulse">
+          Loading Ready-Made Piece...
+        </p>
+      </div>
+    );
+  }
 
   return (
     <div className={`min-h-screen font-sans antialiased ${theme.page}`}>
-      {/* extra bottom padding on small screens so the sticky buy bar never covers content */}
+      {/* Extra bottom padding on small screens so the sticky buy bar never covers content */}
       <main className="mx-auto max-w-7xl px-4 pb-28 pt-6 sm:px-8 lg:pb-16">
         {/* Breadcrumb */}
         <nav
@@ -104,7 +136,7 @@ export default function DressCatalogDetailsPage({ onBackToCatalog = () => {} }) 
             <li>
               <button
                 type="button"
-                onClick={onBackToCatalog}
+                onClick={() => navigate("/")}
                 className="hover:text-[#FFB400]"
               >
                 Home
@@ -116,7 +148,7 @@ export default function DressCatalogDetailsPage({ onBackToCatalog = () => {} }) 
             <li>
               <button
                 type="button"
-                onClick={onBackToCatalog}
+                onClick={handleBack}
                 className="hover:text-[#FFB400]"
               >
                 Ready-Made Collection
@@ -125,39 +157,35 @@ export default function DressCatalogDetailsPage({ onBackToCatalog = () => {} }) 
             <li aria-hidden="true">
               <ChevronRight size={12} />
             </li>
-            <li>{productInfo.category}</li>
+            <li>{productInfo?.category || "Ready-Made"}</li>
             <li aria-hidden="true">
               <ChevronRight size={12} />
             </li>
             <li className="text-[#FFB400]" aria-current="page">
-              {productInfo.name}
+              {productInfo?.name}
             </li>
           </ol>
         </nav>
 
-        {/* Gallery + product info */}
+        {/* Gallery + Ready-Made Purchase Panel */}
         <div className="grid gap-8 lg:grid-cols-2 lg:gap-12">
           <Gallery
             images={galleryImages}
             videos={videos}
-            productName={productInfo.name}
-            isNewArrival={productInfo.is_new_arrival}
-            percentDiscount={productInfo.percent_discount}
+            productName={productInfo?.name}
+            isNewArrival={productInfo?.is_new_arrival}
+            percentDiscount={productInfo?.percent_discount}
           />
-          <ReadyMadeInfoPanel 
+          <ReadyMadeInfoPanel
             productInfo={productInfo}
             variantDetails={variantDetails}
-            groupedVariantSizes={groupedVariantSizes}
-            addToCartUrl={addToCartUrl}
-            selectedColor={selectedColor}
+            selectedColor={activeColor}
             onColorChange={setSelectedColor}
-            galleryImages={galleryImages}
-            onAddToCart={handleAddToCart}
           />
         </div>
 
         <TabsSection
-          description={productInfo.description}
+          description={productInfo?.description}
           details={details}
           fabricCare={fabricCare}
           reviewsData={reviewsData}
