@@ -23,6 +23,7 @@ import {
 } from "../../utils/stock";
 import { useCart } from "../cart/CartContext";
 import StockModal from "../common/StockModal";
+import ShareButton from "../common/ShareButton"
 
 
 function ReadyMadeAddToCartButton({
@@ -39,7 +40,7 @@ function ReadyMadeAddToCartButton({
       : submitting
         ? "cursor-wait bg-[#FFB400]/75 text-[#0F0F0F]"
         : "bg-[#FFB400] text-[#0F0F0F] hover:bg-[#FFB400]/90 cursor-pointer" +
-          (compact ? "" : " hover:scale-[1.01]");
+        (compact ? "" : " hover:scale-[1.01]");
 
   return (
     <button
@@ -50,9 +51,8 @@ function ReadyMadeAddToCartButton({
       // Soft-disable when out of stock so clicks still open the StockModal
       aria-disabled={isOutOfStock}
       aria-busy={submitting}
-      className={`flex items-center justify-center gap-2 rounded-md font-sans text-sm font-semibold transition-all duration-200 ${focusRing} ${
-        compact ? "ml-auto shrink-0 px-5 py-3" : "py-3.5"
-      } ${stateClass}`}
+      className={`flex items-center justify-center gap-2 rounded-md font-sans text-sm font-semibold transition-all duration-200 ${focusRing} ${compact ? "ml-auto shrink-0 px-5 py-3" : "py-3.5"
+        } ${stateClass}`}
     >
       {submitting ? (
         <>
@@ -126,7 +126,7 @@ export default function ReadyMadeInfoPanel({
     [stockOverrides],
   );
 
- 
+
 
   const availableColors = useMemo(() => {
     if (safeVariants.length > 0) {
@@ -194,7 +194,7 @@ export default function ReadyMadeInfoPanel({
     );
   }, [safeVariants, selectedColor]);
 
- 
+
   const sizesForColor = useMemo(() => {
     if (!selectedColor) return [];
 
@@ -243,7 +243,7 @@ export default function ReadyMadeInfoPanel({
 
   const effectiveSelectedSize = !isCustomFit ? activeSizeObj?.size ?? null : null;
 
- 
+
 
   const basePrice = Number(productInfo?.price) || 0;
   const discountedPrice = Number(productInfo?.discounted_price) || basePrice;
@@ -460,15 +460,14 @@ export default function ReadyMadeInfoPanel({
                   onClick={() => handleColorClick(colorCode)}
                   aria-label={colorDisplay}
                   aria-pressed={isSelected}
-                  className={`flex min-h-[2.5rem] items-center gap-2 rounded-full border px-3.5 py-1.5 font-sans text-xs font-semibold transition-all duration-150 cursor-pointer ${focusRing} ${
-                    isSelected
+                  className={`flex min-h-[2.5rem] items-center gap-2 rounded-full border px-3.5 py-1.5 font-sans text-xs font-semibold transition-all duration-150 cursor-pointer ${focusRing} ${isSelected
                       ? colorSoldOut
                         ? "border-red-500/70 bg-red-500/10 text-red-400 ring-2 ring-red-500/20"
                         : "border-[#FFB400] bg-[#FFB400]/15 text-[#FFB400] ring-2 ring-[#FFB400]/30"
                       : colorSoldOut
                         ? "border-white/10 text-white/40 hover:border-white/25"
                         : theme.chip
-                  }`}
+                    }`}
                 >
                   <span
                     className="h-4 w-4 shrink-0 rounded-full border border-white/20"
@@ -494,8 +493,8 @@ export default function ReadyMadeInfoPanel({
                 {isCustomFit
                   ? "Custom"
                   : activeSizeObj?.size_display ||
-                    effectiveSelectedSize ||
-                    "—"}
+                  effectiveSelectedSize ||
+                  "—"}
               </span>
             </p>
             <button
@@ -520,15 +519,14 @@ export default function ReadyMadeInfoPanel({
                   aria-pressed={isSelected}
                   aria-disabled={sizeSoldOut}
                   title={sizeSoldOut ? `${sizeDisplay} — Out of Stock` : sizeDisplay}
-                  className={`flex h-11 min-w-[3rem] items-center justify-center rounded-md border px-3 font-sans text-sm transition-colors duration-150 cursor-pointer ${focusRing} ${
-                    isSelected
+                  className={`flex h-11 min-w-[3rem] items-center justify-center rounded-md border px-3 font-sans text-sm transition-colors duration-150 cursor-pointer ${focusRing} ${isSelected
                       ? sizeSoldOut
                         ? "border-red-500/70 bg-red-500/10 font-semibold text-red-400 line-through ring-2 ring-red-500/20"
                         : "border-[#FFB400] bg-[#FFB400]/10 font-semibold text-[#FFB400]"
                       : sizeSoldOut
                         ? "border-white/10 text-white/35 line-through hover:border-white/25"
                         : theme.chip
-                  }`}
+                    }`}
                 >
                   {sizeCode}
                 </button>
@@ -539,11 +537,10 @@ export default function ReadyMadeInfoPanel({
               type="button"
               onClick={() => handleSizeSelect("CUSTOM")}
               aria-pressed={isCustomFit}
-              className={`flex h-11 items-center gap-1.5 rounded-md border px-3 font-sans text-xs font-semibold transition-colors duration-150 cursor-pointer ${focusRing} ${
-                isCustomFit
+              className={`flex h-11 items-center gap-1.5 rounded-md border px-3 font-sans text-xs font-semibold transition-colors duration-150 cursor-pointer ${focusRing} ${isCustomFit
                   ? "border-[#FFB400] bg-[#FFB400]/10 text-[#FFB400]"
                   : theme.chip
-              }`}
+                }`}
             >
               <Scissors size={13} /> Custom Fit
             </button>
@@ -616,11 +613,10 @@ export default function ReadyMadeInfoPanel({
             aria-label="Decrease quantity"
             disabled={isOutOfStock || qty <= 1}
             onClick={() => setQty((q) => Math.max(1, q - 1))}
-            className={`flex h-11 w-11 items-center justify-center transition-opacity ${focusRing} ${
-              isOutOfStock || qty <= 1
+            className={`flex h-11 w-11 items-center justify-center transition-opacity ${focusRing} ${isOutOfStock || qty <= 1
                 ? "opacity-30 cursor-not-allowed"
                 : "opacity-75 hover:text-[#FFB400] hover:opacity-100 cursor-pointer"
-            }`}
+              }`}
           >
             <Minus size={14} />
           </button>
@@ -639,11 +635,10 @@ export default function ReadyMadeInfoPanel({
                 currentStock > 0 ? Math.min(currentStock, q + 1) : q,
               )
             }
-            className={`flex h-11 w-11 items-center justify-center transition-opacity ${focusRing} ${
-              isOutOfStock || qty >= currentStock
+            className={`flex h-11 w-11 items-center justify-center transition-opacity ${focusRing} ${isOutOfStock || qty >= currentStock
                 ? "opacity-30 cursor-not-allowed"
                 : "opacity-75 hover:text-[#FFB400] hover:opacity-100 cursor-pointer"
-            }`}
+              }`}
           >
             <Plus size={14} />
           </button>
@@ -687,12 +682,11 @@ export default function ReadyMadeInfoPanel({
           />
           {wishlisted ? "Added to Wishlist" : "Add to Wishlist"}
         </button>
-        <button
-          type="button"
-          className={`flex items-center gap-1.5 py-1 hover:text-[#FFB400] ${focusRing}`}
-        >
-          <Share2 size={15} /> Share
-        </button>
+        <ShareButton
+          title={productInfo?.name}
+          text={`Check out ${productInfo?.name || "this ready-made piece"} on Marvelam`}
+          label="Share"
+        />
       </div>
 
       {/* Sticky Buy Bar for Phones & Tablets */}
@@ -723,13 +717,11 @@ export default function ReadyMadeInfoPanel({
         isOpen={outOfStockModalOpen}
         onClose={() => setOutOfStockModalOpen(false)}
         title="Variant Out of Stock"
-        message={`${productInfo?.name || "This item"} (${
-          getColorDisplay(selectedColor) || "selected color"
-        }${
-          activeSizeObj?.size_display || activeSizeObj?.size
+        message={`${productInfo?.name || "This item"} (${getColorDisplay(selectedColor) || "selected color"
+          }${activeSizeObj?.size_display || activeSizeObj?.size
             ? `, Size ${activeSizeObj.size_display || activeSizeObj.size}`
             : ""
-        }) has been completely bought out and is currently out of stock.`}
+          }) has been completely bought out and is currently out of stock.`}
         secondaryAction={{
           label: "Choose Another Variant",
           onClick: () => setOutOfStockModalOpen(false),

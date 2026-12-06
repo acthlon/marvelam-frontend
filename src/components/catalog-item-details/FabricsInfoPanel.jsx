@@ -21,6 +21,9 @@ import {
 } from "../../utils/stock";
 import { useCart } from "../cart/CartContext";
 import StockModal from "../common/StockModal";
+import ShareButton from "../common/ShareButton"
+
+
 
 function FabricAddToCartButton({
     isOutOfStock,
@@ -37,7 +40,7 @@ function FabricAddToCartButton({
             : submitting
                 ? "cursor-wait bg-[#FFB400]/75 text-[#0F0F0F]"
                 : "bg-[#FFB400] text-[#0F0F0F] hover:bg-[#FFB400]/90 cursor-pointer" +
-                  (compact ? "" : " hover:scale-[1.01]");
+                (compact ? "" : " hover:scale-[1.01]");
 
     return (
         <button
@@ -46,9 +49,8 @@ function FabricAddToCartButton({
             disabled={submitting || added}
             aria-disabled={isOutOfStock}
             aria-busy={submitting}
-            className={`flex items-center justify-center gap-2 rounded-md font-sans text-sm font-semibold transition-all duration-200 ${focusRing} ${
-                compact ? "ml-auto shrink-0 px-5 py-3" : "py-3.5"
-            } ${stateClass}`}
+            className={`flex items-center justify-center gap-2 rounded-md font-sans text-sm font-semibold transition-all duration-200 ${focusRing} ${compact ? "ml-auto shrink-0 px-5 py-3" : "py-3.5"
+                } ${stateClass}`}
         >
             {submitting ? (
                 <>
@@ -75,7 +77,7 @@ function FabricAddToCartButton({
 }
 
 export default function FabricsInfoPanel({
-    productInfo = {},
+    fabricInfo = {},
     variantDetails = [],
     selectedColor,
     onColorChange,
@@ -115,22 +117,22 @@ export default function FabricsInfoPanel({
     }, [safeVariants, selectedColor]);
 
     // Pricing calculations ($O(1)$ scalar multiplication)
-    const basePrice = Number(productInfo?.price) || 0;
-    const discountedPrice = Number(productInfo?.discounted_price) || basePrice;
+    const basePrice = Number(fabricInfo?.price) || 0;
+    const discountedPrice = Number(fabricInfo?.discounted_price) || basePrice;
     const priceAdjustment = Number(currentColorGroup?.price_adjustment) || 0;
     const unitPrice = discountedPrice + priceAdjustment;
     const totalPrice = unitPrice * qty;
     const hasDiscount = discountedPrice > 0 && discountedPrice < basePrice;
-    const discountPercent = Math.round(Number(productInfo?.percent_discount) || 0);
+    const discountPercent = Math.round(Number(fabricInfo?.percent_discount) || 0);
 
     const currentSku =
-        currentColorGroup?.sku || productInfo?.sku || "MAC-FAB-MAIN";
+        currentColorGroup?.sku || fabricInfo?.sku || "MAC-FAB-MAIN";
 
     // Live variant bolt stock (prefers local stale-RAM override when backend rejects)
     const rawVariantStock =
         currentColorGroup?.stock !== undefined && currentColorGroup?.stock !== null
             ? Number(currentColorGroup.stock)
-            : Number(productInfo?.total_stock ?? 0);
+            : Number(fabricInfo?.total_stock ?? 0);
 
     const boltStock =
         currentColorGroup?.id && stockOverrides[currentColorGroup.id] !== undefined
@@ -180,7 +182,7 @@ export default function FabricsInfoPanel({
                 const inCartQty = getInCartQuantity(cartItems, {
                     variantId,
                     sku: currentSku,
-                    name: productInfo?.name,
+                    name: fabricInfo?.name,
                     color: selectedColor,
                     colorDisplay:
                         currentColorGroup?.color_display || selectedColor,
@@ -215,9 +217,9 @@ export default function FabricsInfoPanel({
             {/* Quality Badge */}
             <div className="flex flex-wrap items-center gap-2">
                 <span className="rounded-md border border-[#FFB400]/40 bg-[#FFB400]/10 px-2.5 py-1 font-sans text-[10px] font-semibold uppercase tracking-wide text-[#FFB400]">
-                    {productInfo?.quality_category || "Premium Quality"}
+                    {fabricInfo?.quality_category || "Premium Quality"}
                 </span>
-                {productInfo?.is_new_arrival && (
+                {fabricInfo?.is_new_arrival && (
                     <span className="rounded-md border border-[#FFB400]/40 bg-[#FFB400]/10 px-2.5 py-1 font-sans text-[10px] font-semibold uppercase tracking-wide text-[#FFB400]">
                         New Collection
                     </span>
@@ -225,15 +227,15 @@ export default function FabricsInfoPanel({
             </div>
 
             <h1 className={`mt-4 font-display text-3xl leading-tight sm:text-4xl ${theme.heading}`}>
-                {productInfo?.name || "Luxury Fabric Material"}
+                {fabricInfo?.name || "Luxury Fabric Material"}
             </h1>
 
             {/* Ratings & SKU */}
             <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 font-sans text-sm">
                 <div className="flex items-center gap-1.5">
-                    <RatingStars rating={productInfo?.average_rating || 5} />
+                    <RatingStars rating={fabricInfo?.average_rating || 5} />
                     <a href="#reviews" className={`${theme.body} hover:text-[#FFB400]`}>
-                        ({productInfo?.review_count || 0} Verified Reviews)
+                        ({fabricInfo?.review_count || 0} Verified Reviews)
                     </a>
                 </div>
                 <span className={theme.faint} aria-hidden="true">|</span>
@@ -277,15 +279,14 @@ export default function FabricsInfoPanel({
                                 type="button"
                                 onClick={() => handleColorClick(colorObj.color)}
                                 aria-pressed={isSelected}
-                                className={`flex min-h-[2.5rem] items-center gap-2 rounded-full border px-3.5 py-1.5 font-sans text-xs font-semibold transition-all duration-150 cursor-pointer ${focusRing} ${
-                                    isSelected
+                                className={`flex min-h-[2.5rem] items-center gap-2 rounded-full border px-3.5 py-1.5 font-sans text-xs font-semibold transition-all duration-150 cursor-pointer ${focusRing} ${isSelected
                                         ? variantSoldOut
                                             ? "border-red-500/70 bg-red-500/10 text-red-400 ring-2 ring-red-500/20"
                                             : "border-[#FFB400] bg-[#FFB400]/15 text-[#FFB400] ring-2 ring-[#FFB400]/30"
                                         : variantSoldOut
                                             ? "border-white/10 text-white/40 hover:border-white/25"
                                             : theme.chip
-                                }`}
+                                    }`}
                             >
                                 <span
                                     className="h-4 w-4 shrink-0 rounded-full border border-white/20"
@@ -333,11 +334,10 @@ export default function FabricsInfoPanel({
                             aria-label="Decrease yards"
                             disabled={isOutOfStock || qty <= MIN_YARDS}
                             onClick={() => setQty((q) => Math.max(MIN_YARDS, q - 1))}
-                            className={`flex h-11 w-11 items-center justify-center transition-opacity ${focusRing} ${
-                                isOutOfStock || qty <= MIN_YARDS
+                            className={`flex h-11 w-11 items-center justify-center transition-opacity ${focusRing} ${isOutOfStock || qty <= MIN_YARDS
                                     ? "opacity-30 cursor-not-allowed"
                                     : "opacity-75 hover:text-[#FFB400] hover:opacity-100 cursor-pointer"
-                            }`}
+                                }`}
                         >
                             <Minus size={14} />
                         </button>
@@ -354,11 +354,10 @@ export default function FabricsInfoPanel({
                             onClick={() =>
                                 setQty((q) => (boltStock > 0 ? Math.min(boltStock, q + 1) : q))
                             }
-                            className={`flex h-11 w-11 items-center justify-center transition-opacity ${focusRing} ${
-                                isOutOfStock || qty >= boltStock
+                            className={`flex h-11 w-11 items-center justify-center transition-opacity ${focusRing} ${isOutOfStock || qty >= boltStock
                                     ? "opacity-30 cursor-not-allowed"
                                     : "opacity-75 hover:text-[#FFB400] hover:opacity-100 cursor-pointer"
-                            }`}
+                                }`}
                         >
                             <Plus size={14} />
                         </button>
@@ -412,12 +411,11 @@ export default function FabricsInfoPanel({
                     <Heart size={15} className={wishlisted ? "fill-[#FFB400] text-[#FFB400]" : ""} />
                     {wishlisted ? "Added to Wishlist" : "Save to Fabric Swatchbook"}
                 </button>
-                <button
-                    type="button"
-                    className={`flex items-center gap-1.5 py-1 hover:text-[#FFB400] ${focusRing}`}
-                >
-                    <Share2 size={15} /> Share Fabric
-                </button>
+                <ShareButton
+                    title={fabricInfo?.name}
+                    text={`Check out ${fabricInfo?.name || "this luxury fabric"} on Marvelam`}
+                    label="Share Fabric"
+                />
             </div>
 
             {/* Mobile Sticky Bar */}
@@ -449,9 +447,8 @@ export default function FabricsInfoPanel({
                 isOpen={outOfStockModalOpen}
                 onClose={() => setOutOfStockModalOpen(false)}
                 title="Variant Out of Stock"
-                message={`${productInfo?.name || "This fabric"} (${
-                    currentColorGroup?.color_display || selectedColor || "selected color"
-                }) has been completely bought out and is currently out of stock.`}
+                message={`${fabricInfo?.name || "This fabric"} (${currentColorGroup?.color_display || selectedColor || "selected color"
+                    }) has been completely bought out and is currently out of stock.`}
                 secondaryAction={{
                     label: "Choose Another Variant",
                     onClick: () => setOutOfStockModalOpen(false),

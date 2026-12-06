@@ -57,7 +57,7 @@ export default function FabricsCatalogDetailsPage({ onBackToCatalog }) {
   }, [slug, id]);
 
   const {
-    material_info: productInfo = {},
+    material_info: fabricInfo = {},
     videos: rawVideos = [],
     similar_materials: rawSimilarMaterials = [],
     similar_products: rawSimilarProducts = [],
@@ -103,11 +103,11 @@ export default function FabricsCatalogDetailsPage({ onBackToCatalog }) {
       });
 
     if (list.length === 0) {
-      list.push(`https://picsum.photos/seed/${productInfo?.id || "fallback-fabric"}/700/900`);
+      list.push(`https://picsum.photos/seed/${fabricInfo?.id || "fallback-fabric"}/700/900`);
     }
 
     return list;
-  }, [selectedColor, variantDetails, productInfo?.id]);
+  }, [selectedColor, variantDetails, fabricInfo?.id]);
 
   const handleBack = () => {
     if (onBackToCatalog) {
@@ -157,12 +157,12 @@ export default function FabricsCatalogDetailsPage({ onBackToCatalog }) {
             <li aria-hidden="true">
               <ChevronRight size={12} />
             </li>
-            <li>{productInfo?.category || "Textiles"}</li>
+            <li>{fabricInfo?.category || "Textiles"}</li>
             <li aria-hidden="true">
               <ChevronRight size={12} />
             </li>
             <li className="text-[#FFB400]" aria-current="page">
-              {productInfo?.name}
+              {fabricInfo?.name}
             </li>
           </ol>
         </nav>
@@ -172,12 +172,12 @@ export default function FabricsCatalogDetailsPage({ onBackToCatalog }) {
           <Gallery
             images={galleryImages}
             videos={videos}
-            productName={productInfo?.name}
-            isNewArrival={productInfo?.is_new_arrival}
-            percentDiscount={productInfo?.percent_discount}
+            productName={fabricInfo?.name}
+            isNewArrival={fabricInfo?.is_new_arrival}
+            percentDiscount={fabricInfo?.percent_discount}
           />
           <FabricsInfoPanel
-            productInfo={productInfo}
+            fabricInfo={fabricInfo}
             variantDetails={variantDetails}
             selectedColor={selectedColor}
             onColorChange={setSelectedColor}
@@ -186,7 +186,7 @@ export default function FabricsCatalogDetailsPage({ onBackToCatalog }) {
 
         {/* Tabbed Specifications & Client Reviews */}
         <TabsSection
-          description={productInfo?.description}
+          description={fabricInfo?.description}
           details={details}
           fabricCare={fabricCare}
           reviewsData={reviewsData}
