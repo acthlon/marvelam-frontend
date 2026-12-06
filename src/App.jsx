@@ -29,7 +29,7 @@ function App() {
         <Route path="/password-reset" element={<PasswordReset />} />
         <Route path="/password-reset/:userId/:token" element={<PasswordReset />} />
 
-        <Route path="/checkout" element={<CheckOutPage />} />
+
 
         <Route element={<AppLayout />}>
           <Route index element={<HomePage />} />
@@ -41,7 +41,7 @@ function App() {
           <Route path="/about" element={<AboutPage />} />
           <Route path="/fabrics/:slug/:id" element={<FabricsCatalogDetailsPage />} />
           <Route path="/ready-made/:slug/:id" element={<ReadyMadeCatalogDetailsPage />} />
-         
+          <Route path="/checkout" element={<CheckOutPage />} />
           <Route path="/account" element={<AccountProfilePage />} />
           <Route path="/account/orders" element={<OrderHistory />} />
         </Route>

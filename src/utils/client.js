@@ -32,7 +32,12 @@ export const ENDPOINTS = {
     FABRICS_DETAIL_URL: (slug, id) => `api/v1/materials/${slug}/${id}/`,
     CART: "api/v1/cart/",
     CART_ADD: "api/v1/cart/add/",
-    CART_MANAGE: (itemId) => `api/v1/cart/${itemId}/manage/`
+    CART_MANAGE: (itemId) => `api/v1/cart/${itemId}/manage/`,
+    CHECKOUT: "api/v1/checkout/",
+    DELIVERY_ADDRESS: "api/v1/address/delivery/",
+    DELIVERY_ADDRESS_MANAGE: (address_id) => `api/v1/address/delivery/${address_id}/manage/`,
+    DELIVERY_METHODS: "api/v1/delivery-method/",
+    PLACE_ORDER: "api/v1/place-order/",
 };
 
 
