@@ -17,6 +17,7 @@ import CheckOutPage from "./pages/checkout/CheckOutPage";
 import AccountProfilePage from "./pages/account/AcccountProfilePage"
 import NotFoundPage from "./pages/not-found/NotFoundPage";
 import LegalPage from "./pages/legal/LegalPage";
+import SupportPage from "./pages/support/SupportPage";
 
 
 function App() {
@@ -48,6 +49,8 @@ function App() {
           <Route path="/account/orders" element={<OrderHistory />} />
           <Route path="/terms" element={<LegalPage defaultDoc="terms" />} />
           <Route path="/privacy" element={<LegalPage defaultDoc="privacy" />} />
+          <Route path="/support" element={<SupportPage />} />
+          <Route path="/contact" element={<SupportPage />} />
           <Route path="*" element={<NotFoundPage />} />
         </Route>
       </Routes>

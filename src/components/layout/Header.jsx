@@ -174,7 +174,7 @@ export default function Header({ searchQuery = "", setSearchQuery }) {
         {/* Right Side: Quick Links */}
         <nav className="hidden md:flex items-center gap-5 font-sans font-medium text-[11px] shrink-0">
           <Link
-            to="/catalog"
+            to="/support?tab=stores"
             className="hover:text-[#FFB400] transition-colors"
           >
             Store Locator
@@ -183,7 +183,7 @@ export default function Header({ searchQuery = "", setSearchQuery }) {
             Track Order
           </Link>
           <Link
-            to="/catalog"
+            to="/support?tab=faq"
             className="hover:text-[#FFB400] transition-colors"
           >
             Help &amp; Support

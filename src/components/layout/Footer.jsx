@@ -8,28 +8,28 @@ const FOOTER_COLUMNS = [
     links: [
       { label: "Ready-Made Collection", path: "/products" },
       { label: "Fabrics", path: "/fabrics" },
-      { label: "New Arrivals", path: "/products" },
-      { label: "Best Sellers", path: "/products" },
-      { label: "Sale", path: "/products?sale=true" },
-      { label: "Accessories", path: "/products" },
+      { label: "New Arrivals", path: "/new-arrivals" },
+      // { label: "Best Sellers", path: "/products" },
+      // { label: "Sale", path: "/products?sale=true" },
+ 
     ],
   },
   {
     title: "Customer Care",
     links: [
       { label: "Track Order", path: "/track" },
-      { label: "Shipping & Delivery", path: "/about" },
-      { label: "Returns & Exchanges", path: "/about" },
-      { label: "Size Guide", path: "/about" },
-      { label: "FAQ", path: "/about" },
-      { label: "Contact Us", path: "/about" },
+      { label: "Shipping & Delivery", path: "/support?tab=shipping" },
+      { label: "Returns & Exchanges", path: "/support?tab=shipping" },
+      { label: "Size Guide", path: "/support?tab=size-guide" },
+      { label: "FAQ", path: "/support?tab=faq" },
+      { label: "Contact Us", path: "/support?tab=contact" },
     ],
   },
   {
     title: "Information",
     links: [
       { label: "About Us", path: "/about" },
-      { label: "Our Stores", path: "/catalog" },
+      { label: "Our Stores", path: "/support?tab=stores" },
       { label: "Privacy Policy", path: "/privacy" },
       { label: "Terms & Conditions", path: "/terms" },
     ],
