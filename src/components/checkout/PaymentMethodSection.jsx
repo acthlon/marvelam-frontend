@@ -1,14 +1,32 @@
 import { Banknote, Check, CreditCard, Lock } from "lucide-react";
 import { PaymentBadges } from "../common/PaymentGatewayBadge";
 
+// ============================================================================
+// SECTION 1: PAYMENT METHOD SELECTOR
+// ============================================================================
+// What this does: Displays selectable payment options returned by GET /api/v1/checkout/
+// (`id`, `code`, `display_code`, `description`, `status`) with contextual security notes.
+// In simple English: The checkout register where the buyer chooses between online
+// Paystack gateway or Cash/POS on Delivery.
 
+function isCashOnDelivery(option) {
+  const key = String(
+    option?.code || option?.display_code || option?.label || ""
+  ).toLowerCase();
+  return (
+    key.includes("cash") || key.includes("pod") || key.includes("delivery")
+  );
+}
 
-function resolvePaymentIcon(option) {
-  const key = String(option.code || option.id || option.label || "").toLowerCase();
-  if (key.includes("pod") || key.includes("delivery") || key.includes("cash")) {
-    return Banknote;
-  }
-  return CreditCard;
+function isOnlineGateway(option) {
+  const key = String(
+    option?.code || option?.display_code || option?.label || ""
+  ).toLowerCase();
+  return (
+    option?.is_card === true ||
+    key.includes("paystack") ||
+    key.includes("card")
+  );
 }
 
 export default function PaymentMethodSection({
@@ -19,14 +37,12 @@ export default function PaymentMethodSection({
   error = "",
 }) {
   const selectedMethod = methods.find(
-    (m) => String(m.id) === String(selectedId)
+    (m) =>
+      selectedId !== null &&
+      selectedId !== undefined &&
+      String(m.id) === String(selectedId)
   );
-  const selectedKey = String(
-    selectedMethod?.code || selectedMethod?.id || ""
-  ).toLowerCase();
-  const isCardSelected =
-    selectedMethod?.is_card ??
-    (selectedKey.includes("card") || selectedKey.includes("paystack"));
+  const isCardSelected = selectedMethod ? isOnlineGateway(selectedMethod) : false;
 
   return (
     <section
@@ -36,7 +52,7 @@ export default function PaymentMethodSection({
       <div className="flex items-center gap-3">
         <span
           className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full border font-sans text-xs font-semibold transition-colors ${
-            selectedId
+            selectedMethod
               ? "border-[#FFB400]/60 bg-[#FFB400]/10 text-[#FFB400]"
               : "border-white/15 bg-[#1E1E1E] text-white/80"
           }`}
@@ -75,14 +91,15 @@ export default function PaymentMethodSection({
       ) : (
         <div className="mt-5 space-y-3">
           {methods.map((option) => {
-            const isActive = String(selectedId) === String(option.id);
-            const Icon = resolvePaymentIcon(option);
-            const optKey = String(
-              option.code || option.id || option.label || ""
-            ).toLowerCase();
-            const showCardBadges =
-              option.is_card ??
-              (optKey.includes("card") || optKey.includes("paystack"));
+            const isActive =
+              selectedId !== null &&
+              selectedId !== undefined &&
+              String(selectedId) === String(option.id);
+            const Icon = isCashOnDelivery(option) ? Banknote : CreditCard;
+            const showCardBadges = isOnlineGateway(option);
+            const title =
+              option.display_code || option.label || option.name || option.code;
+            const subtitle = option.description || option.copy;
 
             return (
               <button
@@ -114,18 +131,18 @@ export default function PaymentMethodSection({
                   />
                   <div>
                     <span className="block font-sans text-sm font-semibold text-white">
-                      {option.label || option.name}
+                      {title}
                     </span>
-                    {(option.copy || option.description) && (
+                    {subtitle && (
                       <span className="block font-sans text-xs text-white/50">
-                        {option.copy || option.description}
+                        {subtitle}
                       </span>
                     )}
                   </div>
                 </div>
 
                 {showCardBadges && (
-                  <div className="hidden sm:flex items-center gap-1.5 shrink-0">
+                  <div className="hidden shrink-0 items-center gap-1.5 sm:flex">
                     <PaymentBadges />
                   </div>
                 )}
@@ -144,12 +161,12 @@ export default function PaymentMethodSection({
                 <Lock size={13} className="text-white/60" /> 100% Secure Gateway
               </p>
               You will be redirected to Paystack&apos;s encrypted checkout page
-              to complete your card or bank transfer payment safely.
+              to complete your card, bank transfer, or USSD payment safely.
             </>
           ) : (
             <p>
-              Pay with cash, POS card, or instant bank transfer when your order
-              arrives at your doorstep.
+              {selectedMethod.description ||
+                "Pay with cash or POS machine upon delivery at your doorstep."}
             </p>
           )}
         </div>

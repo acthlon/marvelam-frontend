@@ -10,13 +10,26 @@ export default function ConfirmationView({ orderResult, onReturnToCatalog }) {
         <Check size={40} className="stroke-[3]" />
       </div>
 
-      <span className="mb-3 inline-block rounded-full border border-[#FFB400]/40 bg-[#FFB400]/10 px-4 py-1 font-sans text-xs font-semibold text-[#FFB400]">
-        Order #{orderResult.orderId}
-      </span>
+      <div className="mb-3 flex flex-wrap items-center justify-center gap-2">
+        <span className="inline-block rounded-full border border-[#FFB400]/40 bg-[#FFB400]/10 px-4 py-1 font-sans text-xs font-semibold text-[#FFB400]">
+          Order #{orderResult.orderId}
+        </span>
+        {orderResult.dateCreated && (
+          <span className="inline-block rounded-full border border-white/15 bg-white/5 px-3 py-1 font-sans text-xs text-white/70">
+            {orderResult.dateCreated}
+          </span>
+        )}
+      </div>
 
       <h2 className="font-display text-3xl sm:text-4xl font-semibold text-[#F9FAFB]">
         Thank You for Your Order!
       </h2>
+
+      {orderResult.message && (
+        <p className="mt-2 font-sans text-xs font-medium text-emerald-400">
+          {orderResult.message}
+        </p>
+      )}
 
       <p className="mx-auto mt-3 max-w-md font-sans text-sm text-white/70">
         We&apos;ve received your order and sent a confirmation receipt to{" "}

@@ -63,15 +63,25 @@ export default function StockModal({
 
         {items.length > 0 && (
           <ul className="mt-4 max-h-40 space-y-2 overflow-y-auto rounded-lg border border-white/10 bg-[#0F0F0F] p-3">
-            {items.map((item) => (
+            {items.map((item, index) => (
               <li
-                key={item.id || item.name}
+                key={item.id || `${item.name}-${index}`}
                 className="flex items-center justify-between gap-2 font-sans text-xs"
               >
-                <span className="truncate text-white/85">{item.name}</span>
-                <span className="shrink-0 font-semibold text-red-400">
-                  {item.statusText}
+                <span
+                  className={
+                    item.statusText
+                      ? "truncate text-white/85"
+                      : "leading-relaxed text-white/85"
+                  }
+                >
+                  {item.name}
                 </span>
+                {item.statusText && (
+                  <span className="shrink-0 font-semibold text-red-400">
+                    {item.statusText}
+                  </span>
+                )}
               </li>
             ))}
           </ul>

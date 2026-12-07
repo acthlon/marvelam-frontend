@@ -160,6 +160,7 @@ export default function OrderSummaryCard({
   onPlaceOrder,
   isSubmitting = false,
   disabled = false,
+  errorMessage = "",
 }) {
   return (
     <div className="rounded-xl border border-white/10 bg-[#151515] p-6">
@@ -175,6 +176,15 @@ export default function OrderSummaryCard({
         hasDeliverySelected={hasDeliverySelected}
         total={total}
       />
+
+      {errorMessage && (
+        <div
+          role="alert"
+          className="mt-4 rounded-lg border border-red-500/30 bg-red-500/10 px-3.5 py-2.5 font-sans text-xs leading-relaxed text-red-400"
+        >
+          {errorMessage}
+        </div>
+      )}
 
       <button
         type="button"

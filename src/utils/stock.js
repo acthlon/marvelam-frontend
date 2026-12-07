@@ -14,12 +14,19 @@ export function parseStockError(err) {
 
   const availableStock = hasNumericStock ? Math.max(0, Number(rawAvailable)) : null;
 
+  const stockItems = Array.isArray(data?.items)
+    ? data.items.map((entry) => String(entry)).filter(Boolean)
+    : [];
+
+  const unwrap = (val) => (Array.isArray(val) ? val[0] : val);
+
   const rawMessage =
     (typeof data === "string" && data) ||
-    data?.detail ||
-    data?.error ||
-    data?.message ||
-    (Array.isArray(data?.non_field_errors) ? data.non_field_errors[0] : "") ||
+    unwrap(data?.detail) ||
+    unwrap(data?.error) ||
+    unwrap(data?.message) ||
+    unwrap(data?.non_field_errors) ||
+    (stockItems.length > 0 ? stockItems[0] : "") ||
     "";
 
   const normalizedMsg = String(rawMessage).toLowerCase();
@@ -28,6 +35,11 @@ export function parseStockError(err) {
     normalizedMsg.includes("sold out") ||
     normalizedMsg.includes("no stock") ||
     normalizedMsg.includes("unavailable");
+  const mentionsInventoryConstraint =
+    mentionsSoldOut ||
+    normalizedMsg.includes("left in stock") ||
+    normalizedMsg.includes("in the cart") ||
+    /only\s+\d+\s+(is\s+)?available/.test(normalizedMsg);
 
   const isStockStatus = status === 400 || status === 409;
   const isOutOfStock =
@@ -36,10 +48,15 @@ export function parseStockError(err) {
     availableStock !== null && availableStock > 0;
 
   return {
-    isStockError: isStockStatus && (availableStock !== null || mentionsSoldOut),
+    isStockError:
+      isStockStatus &&
+      (availableStock !== null ||
+        stockItems.length > 0 ||
+        mentionsInventoryConstraint),
     isOutOfStock,
     isPartialStock,
     availableStock,
+    items: stockItems,
     message: rawMessage || "This item is currently out of stock.",
   };
 }

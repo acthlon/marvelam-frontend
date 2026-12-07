@@ -1,10 +1,12 @@
 import { useEffect, useState } from "react";
 import {
+  AlertCircle,
   BookUser,
-  Building2,
+  Briefcase,
   Check,
   Edit2,
   Home,
+  Loader2,
   MapPin,
   Plus,
   Trash2,
@@ -12,9 +14,9 @@ import {
 } from "lucide-react";
 
 const ADDRESS_TYPES = [
-  { value: "home", label: "Home", icon: Home },
-  { value: "office", label: "Office", icon: Building2 },
-  { value: "other", label: "Other", icon: MapPin },
+  { value: "HOME", label: "Home", icon: Home },
+  { value: "WORK", label: "Work", icon: Briefcase },
+  { value: "OTHERS", label: "Other", icon: MapPin },
 ];
 
 const NIGERIAN_STATES = [
@@ -36,6 +38,14 @@ const NIGERIAN_STATES = [
   "Kwara",
 ];
 
+function normalizeAddressType(raw) {
+  const upper = String(raw || "HOME").toUpperCase();
+  if (upper === "OFFICE") return "WORK";
+  if (upper === "OTHER") return "OTHERS";
+  if (ADDRESS_TYPES.some((t) => t.value === upper)) return upper;
+  return "HOME";
+}
+
 function createEmptyAddress(defaultEmail = "", makeDefault = false) {
   return {
     id: null,
@@ -49,7 +59,7 @@ function createEmptyAddress(defaultEmail = "", makeDefault = false) {
     state: "Lagos",
     country: "Nigeria",
     additional_info: "",
-    address_type: "home",
+    address_type: "HOME",
     is_default: makeDefault,
   };
 }
@@ -69,6 +79,55 @@ function validateAddressForm(values) {
   if (!values.city?.trim()) errors.city = "City is required";
   if (!values.state?.trim()) errors.state = "State is required";
   return errors;
+}
+
+function extractApiAddressErrors(err) {
+  const data = err?.response?.data;
+  const fieldErrors = {};
+  let generalError = "Unable to save address. Please check your details.";
+
+  if (!data) return { fieldErrors, generalError };
+
+  if (typeof data === "string") {
+    return { fieldErrors, generalError: data };
+  }
+
+  if (data.detail) generalError = String(data.detail);
+  else if (data.message) generalError = String(data.message);
+  else if (data.error) generalError = String(data.error);
+  else if (Array.isArray(data.non_field_errors) && data.non_field_errors[0]) {
+    generalError = String(data.non_field_errors[0]);
+  }
+
+  const knownFields = [
+    "first_name",
+    "last_name",
+    "phone_number",
+    "alternative_phone_number",
+    "email",
+    "delivery_address",
+    "city",
+    "state",
+    "country",
+    "address_type",
+    "additional_info",
+  ];
+
+  let foundFieldError = false;
+  for (const key of knownFields) {
+    if (data[key]) {
+      foundFieldError = true;
+      fieldErrors[key] = Array.isArray(data[key])
+        ? String(data[key][0])
+        : String(data[key]);
+    }
+  }
+
+  if (foundFieldError && !data.detail && !data.message && !data.error) {
+    generalError = "Please fix the highlighted address fields.";
+  }
+
+  return { fieldErrors, generalError };
 }
 
 
@@ -145,12 +204,14 @@ function AddressCard({
   onDelete,
   onSetDefault,
   isDeletingConfirm = false,
+  isDeleting = false,
+  isSettingDefault = false,
   onRequestDelete,
   onCancelDelete,
 }) {
+  const normalizedType = normalizeAddressType(address.address_type);
   const typeMeta =
-    ADDRESS_TYPES.find((t) => t.value === address.address_type) ||
-    ADDRESS_TYPES[0];
+    ADDRESS_TYPES.find((t) => t.value === normalizedType) || ADDRESS_TYPES[0];
   const TypeIcon = typeMeta.icon;
 
   return (
@@ -240,9 +301,10 @@ function AddressCard({
             {onEdit && (
               <button
                 type="button"
+                disabled={isDeleting}
                 onClick={() => onEdit(address)}
                 aria-label={`Edit address for ${address.first_name}`}
-                className="rounded-md p-1.5 text-white/55 transition-colors hover:bg-white/10 hover:text-[#FFB400] cursor-pointer"
+                className="rounded-md p-1.5 text-white/55 transition-colors hover:bg-white/10 hover:text-[#FFB400] disabled:opacity-40 cursor-pointer"
               >
                 <Edit2 size={14} />
               </button>
@@ -252,9 +314,10 @@ function AddressCard({
               (!isDeletingConfirm ? (
                 <button
                   type="button"
+                  disabled={isDeleting}
                   onClick={() => onRequestDelete?.(address.id)}
                   aria-label={`Delete address for ${address.first_name}`}
-                  className="rounded-md p-1.5 text-white/55 transition-colors hover:bg-red-500/15 hover:text-red-400 cursor-pointer"
+                  className="rounded-md p-1.5 text-white/55 transition-colors hover:bg-red-500/15 hover:text-red-400 disabled:opacity-40 cursor-pointer"
                 >
                   <Trash2 size={14} />
                 </button>
@@ -262,16 +325,21 @@ function AddressCard({
                 <div className="flex items-center gap-1 rounded-md border border-red-500/30 bg-red-500/10 px-2 py-1">
                   <button
                     type="button"
+                    disabled={isDeleting}
                     onClick={() => onDelete(address.id)}
-                    className="font-sans text-[11px] font-semibold text-red-400 hover:text-red-300 cursor-pointer"
+                    className="inline-flex items-center gap-1 font-sans text-[11px] font-semibold text-red-400 hover:text-red-300 disabled:opacity-50 cursor-pointer"
                   >
+                    {isDeleting ? (
+                      <Loader2 size={11} className="animate-spin" />
+                    ) : null}
                     Remove
                   </button>
                   <span className="text-white/25">|</span>
                   <button
                     type="button"
+                    disabled={isDeleting}
                     onClick={onCancelDelete}
-                    className="font-sans text-[11px] text-white/65 hover:text-white cursor-pointer"
+                    className="font-sans text-[11px] text-white/65 hover:text-white disabled:opacity-50 cursor-pointer"
                   >
                     Keep
                   </button>
@@ -288,22 +356,30 @@ function AddressCard({
           onClick={(e) => e.stopPropagation()}
         >
           <label className="inline-flex cursor-pointer items-center gap-2 font-sans text-xs text-white/70 transition-colors hover:text-[#FFB400]">
-            <input
-              type="checkbox"
-              checked={false}
-              onChange={(e) => {
-                if (e.target.checked) onSetDefault(address.id);
-              }}
-              className="h-3.5 w-3.5 rounded border-white/30 bg-transparent accent-[#FFB400] cursor-pointer"
-            />
-            <span>Set this address as default</span>
+            {isSettingDefault ? (
+              <Loader2 size={13} className="animate-spin text-[#FFB400]" />
+            ) : (
+              <input
+                type="checkbox"
+                checked={false}
+                disabled={isSettingDefault}
+                onChange={(e) => {
+                  if (e.target.checked) onSetDefault(address.id);
+                }}
+                className="h-3.5 w-3.5 rounded border-white/30 bg-transparent accent-[#FFB400] cursor-pointer"
+              />
+            )}
+            <span>
+              {isSettingDefault
+                ? "Updating default address..."
+                : "Set this address as default"}
+            </span>
           </label>
         </div>
       )}
     </div>
   );
 }
-
 
 
 export default function AddressSection({
@@ -314,17 +390,22 @@ export default function AddressSection({
   onDeleteAddress,
   onSetDefaultAddress,
   defaultEmail = "",
+  isLoading = false,
   sectionError = "",
 }) {
-  // modalMode: null | "form" | "list"
-  const [modalMode, setModalMode] = useState(null);
+  const [modalMode, setModalMode] = useState(null); // null | "form" | "list"
   const [returnToListAfterForm, setReturnToListAfterForm] = useState(false);
   const [editingId, setEditingId] = useState(null);
   const [formValues, setFormValues] = useState(() =>
     createEmptyAddress(defaultEmail, false)
   );
   const [formErrors, setFormErrors] = useState({});
+  const [apiError, setApiError] = useState("");
+  const [isSaving, setIsSaving] = useState(false);
   const [confirmDeleteId, setConfirmDeleteId] = useState(null);
+  const [deletingId, setDeletingId] = useState(null);
+  const [settingDefaultId, setSettingDefaultId] = useState(null);
+  const [actionError, setActionError] = useState("");
 
   const selectedAddress =
     addresses.find((a) => String(a.id) === String(selectedAddressId)) || null;
@@ -333,10 +414,12 @@ export default function AddressSection({
     "w-full rounded-lg border border-white/15 bg-[#1A1A1A] px-3.5 py-2.5 font-sans text-sm text-white placeholder:text-white/35 transition-colors focus:border-[#FFB400] focus:outline-none";
 
   const closeModal = () => {
+    if (isSaving) return;
     setModalMode(null);
     setReturnToListAfterForm(false);
     setEditingId(null);
     setFormErrors({});
+    setApiError("");
     setConfirmDeleteId(null);
   };
 
@@ -344,6 +427,7 @@ export default function AddressSection({
     setEditingId(null);
     setFormValues(createEmptyAddress(defaultEmail, addresses.length === 0));
     setFormErrors({});
+    setApiError("");
     setConfirmDeleteId(null);
     setReturnToListAfterForm(fromList);
     setModalMode("form");
@@ -354,8 +438,12 @@ export default function AddressSection({
     setFormValues({
       ...createEmptyAddress(defaultEmail),
       ...address,
+      alternative_phone_number: address.alternative_phone_number || "",
+      additional_info: address.additional_info || "",
+      address_type: normalizeAddressType(address.address_type),
     });
     setFormErrors({});
+    setApiError("");
     setConfirmDeleteId(null);
     setReturnToListAfterForm(fromList);
     setModalMode("form");
@@ -363,6 +451,7 @@ export default function AddressSection({
 
   const openSavedList = () => {
     setConfirmDeleteId(null);
+    setActionError("");
     setModalMode("list");
   };
 
@@ -372,9 +461,10 @@ export default function AddressSection({
     if (formErrors[field]) {
       setFormErrors((prev) => ({ ...prev, [field]: undefined }));
     }
+    if (apiError) setApiError("");
   };
 
-  const handleSubmitForm = (e) => {
+  const handleSubmitForm = async (e) => {
     e.preventDefault();
     const validation = validateAddressForm(formValues);
     if (Object.keys(validation).length > 0) {
@@ -382,11 +472,26 @@ export default function AddressSection({
       return;
     }
 
-    onSaveAddress({
-      ...formValues,
-      id: editingId,
-    });
-    closeModal();
+    setIsSaving(true);
+    setApiError("");
+    try {
+      await onSaveAddress({
+        ...formValues,
+        id: editingId,
+      });
+      setModalMode(null);
+      setReturnToListAfterForm(false);
+      setEditingId(null);
+      setFormErrors({});
+    } catch (err) {
+      const { fieldErrors, generalError } = extractApiAddressErrors(err);
+      if (Object.keys(fieldErrors).length > 0) {
+        setFormErrors((prev) => ({ ...prev, ...fieldErrors }));
+      }
+      setApiError(generalError);
+    } finally {
+      setIsSaving(false);
+    }
   };
 
   const handleChooseFromList = (id) => {
@@ -394,9 +499,31 @@ export default function AddressSection({
     closeModal();
   };
 
-  const handleDelete = (id) => {
-    onDeleteAddress(id);
-    setConfirmDeleteId(null);
+  const handleDelete = async (id) => {
+    setDeletingId(id);
+    setActionError("");
+    try {
+      await onDeleteAddress(id);
+      setConfirmDeleteId(null);
+    } catch (err) {
+      const { generalError } = extractApiAddressErrors(err);
+      setActionError(generalError);
+    } finally {
+      setDeletingId(null);
+    }
+  };
+
+  const handleSetDefault = async (id) => {
+    setSettingDefaultId(id);
+    setActionError("");
+    try {
+      await onSetDefaultAddress(id);
+    } catch (err) {
+      const { generalError } = extractApiAddressErrors(err);
+      setActionError(generalError);
+    } finally {
+      setSettingDefaultId(null);
+    }
   };
 
   return (
@@ -429,8 +556,9 @@ export default function AddressSection({
       <div className="mt-5 grid gap-3 sm:grid-cols-2">
         <button
           type="button"
+          disabled={isLoading}
           onClick={() => openCreateForm({ fromList: false })}
-          className="flex items-center justify-center gap-2 rounded-xl border border-white/20 bg-[#1A1A1A] px-4 py-3 font-sans text-xs font-semibold text-white transition-all hover:border-[#FFB400]/70 hover:text-[#FFB400] cursor-pointer"
+          className="flex items-center justify-center gap-2 rounded-xl border border-white/20 bg-[#1A1A1A] px-4 py-3 font-sans text-xs font-semibold text-white transition-all hover:border-[#FFB400]/70 hover:text-[#FFB400] disabled:opacity-50 cursor-pointer"
         >
           <Plus size={15} className="stroke-[2.2]" />
           <span>Create New Address</span>
@@ -438,8 +566,9 @@ export default function AddressSection({
 
         <button
           type="button"
+          disabled={isLoading}
           onClick={openSavedList}
-          className="flex items-center justify-center gap-2 rounded-xl border border-white/15 bg-[#1A1A1A] px-4 py-3 font-sans text-xs font-semibold text-white/85 transition-all hover:border-[#FFB400]/70 hover:text-[#FFB400] cursor-pointer"
+          className="flex items-center justify-center gap-2 rounded-xl border border-white/15 bg-[#1A1A1A] px-4 py-3 font-sans text-xs font-semibold text-white/85 transition-all hover:border-[#FFB400]/70 hover:text-[#FFB400] disabled:opacity-50 cursor-pointer"
         >
           <BookUser size={15} className="text-white/60" />
           <span>Choose From Existing Address</span>
@@ -451,34 +580,41 @@ export default function AddressSection({
         </button>
       </div>
 
-      {sectionError && (
-        <div className="mt-4 rounded-lg border border-red-500/30 bg-red-500/10 px-3.5 py-2.5 font-sans text-xs text-red-400">
-          {sectionError}
+      {(sectionError || actionError) && (
+        <div className="mt-4 flex items-center gap-2 rounded-lg border border-red-500/30 bg-red-500/10 px-3.5 py-2.5 font-sans text-xs text-red-400">
+          <AlertCircle size={14} className="shrink-0" />
+          <span>{sectionError || actionError}</span>
         </div>
       )}
 
-      {/* Active / Default Address Card (shown only when selected or default exists) */}
-      {selectedAddress && (
-        <div className="mt-4 space-y-2.5">
-          <div className="flex items-center justify-between">
-            <span className="font-sans text-[11px] font-semibold uppercase tracking-wider text-white/45">
-              {selectedAddress.is_default
-                ? "Default Delivery Address"
-                : "Selected Delivery Address"}
-            </span>
-          </div>
+      {/* Active / Default Address Card */}
+      {isLoading ? (
+        <div className="mt-4 h-28 w-full animate-pulse rounded-xl border border-white/10 bg-[#1A1A1A]" />
+      ) : (
+        selectedAddress && (
+          <div className="mt-4 space-y-2.5">
+            <div className="flex items-center justify-between">
+              <span className="font-sans text-[11px] font-semibold uppercase tracking-wider text-white/45">
+                {selectedAddress.is_default
+                  ? "Default Delivery Address"
+                  : "Selected Delivery Address"}
+              </span>
+            </div>
 
-          <AddressCard
-            address={selectedAddress}
-            isSelected
-            onEdit={(addr) => openEditForm(addr, { fromList: false })}
-            onDelete={handleDelete}
-            onSetDefault={onSetDefaultAddress}
-            isDeletingConfirm={confirmDeleteId === selectedAddress.id}
-            onRequestDelete={setConfirmDeleteId}
-            onCancelDelete={() => setConfirmDeleteId(null)}
-          />
-        </div>
+            <AddressCard
+              address={selectedAddress}
+              isSelected
+              onEdit={(addr) => openEditForm(addr, { fromList: false })}
+              onDelete={handleDelete}
+              onSetDefault={handleSetDefault}
+              isDeletingConfirm={confirmDeleteId === selectedAddress.id}
+              isDeleting={deletingId === selectedAddress.id}
+              isSettingDefault={settingDefaultId === selectedAddress.id}
+              onRequestDelete={setConfirmDeleteId}
+              onCancelDelete={() => setConfirmDeleteId(null)}
+            />
+          </div>
+        )
       )}
 
      
@@ -493,6 +629,13 @@ export default function AddressSection({
         }
       >
         <form onSubmit={handleSubmitForm} className="space-y-4">
+          {apiError && (
+            <div className="flex items-start gap-2 rounded-lg border border-red-500/30 bg-red-500/10 px-3.5 py-2.5 font-sans text-xs text-red-400">
+              <AlertCircle size={14} className="mt-0.5 shrink-0" />
+              <span>{apiError}</span>
+            </div>
+          )}
+
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label="First Name" required error={formErrors.first_name}>
               <input
@@ -540,14 +683,19 @@ export default function AddressSection({
               />
             </Field>
 
-            <Field label="Alternative Phone (Optional)">
+            <Field
+              label="Alternative Phone (Optional)"
+              error={formErrors.alternative_phone_number}
+            >
               <input
                 type="tel"
                 name="alternative_phone_number"
                 value={formValues.alternative_phone_number}
                 onChange={handleFieldChange("alternative_phone_number")}
                 placeholder="+234 800 000 0000"
-                className={inputClasses}
+                className={`${inputClasses} ${
+                  formErrors.alternative_phone_number ? "border-red-500" : ""
+                }`}
               />
             </Field>
 
@@ -622,7 +770,7 @@ export default function AddressSection({
               </select>
             </Field>
 
-            <Field label="Country">
+            <Field label="Country" error={formErrors.country}>
               <input
                 type="text"
                 name="country"
@@ -634,7 +782,7 @@ export default function AddressSection({
               />
             </Field>
 
-            <Field label="Address Label">
+            <Field label="Address Label" error={formErrors.address_type}>
               <div className="grid grid-cols-3 gap-2">
                 {ADDRESS_TYPES.map((type) => {
                   const Icon = type.icon;
@@ -664,7 +812,10 @@ export default function AddressSection({
             </Field>
 
             <div className="sm:col-span-2">
-              <Field label="Additional Delivery Notes (Optional)">
+              <Field
+                label="Additional Delivery Notes (Optional)"
+                error={formErrors.additional_info}
+              >
                 <textarea
                   name="additional_info"
                   value={formValues.additional_info}
@@ -695,20 +846,31 @@ export default function AddressSection({
           <div className="flex flex-col-reverse gap-2.5 border-t border-white/10 pt-4 sm:flex-row sm:justify-end">
             <button
               type="button"
+              disabled={isSaving}
               onClick={() =>
                 returnToListAfterForm ? setModalMode("list") : closeModal()
               }
-              className="rounded-lg border border-white/15 px-5 py-2.5 font-sans text-xs font-semibold text-white/75 transition-colors hover:border-white/35 hover:text-white cursor-pointer"
+              className="rounded-lg border border-white/15 px-5 py-2.5 font-sans text-xs font-semibold text-white/75 transition-colors hover:border-white/35 hover:text-white disabled:opacity-50 cursor-pointer"
             >
               {returnToListAfterForm ? "Back to Saved" : "Cancel"}
             </button>
 
             <button
               type="submit"
-              className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#FFB400] px-6 py-2.5 font-sans text-xs font-bold text-[#0F0F0F] transition-all hover:bg-[#FFB400]/90 cursor-pointer"
+              disabled={isSaving}
+              className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#FFB400] px-6 py-2.5 font-sans text-xs font-bold text-[#0F0F0F] transition-all hover:bg-[#FFB400]/90 disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer"
             >
-              <Check size={14} className="stroke-[2.5]" />
-              {editingId ? "Update & Use Address" : "Save & Use Address"}
+              {isSaving ? (
+                <>
+                  <Loader2 size={14} className="animate-spin" />
+                  {editingId ? "Updating..." : "Saving..."}
+                </>
+              ) : (
+                <>
+                  <Check size={14} className="stroke-[2.5]" />
+                  {editingId ? "Update & Use Address" : "Save & Use Address"}
+                </>
+              )}
             </button>
           </div>
         </form>
@@ -721,6 +883,13 @@ export default function AddressSection({
         title="Saved Delivery Addresses"
         subtitle="Select an address for this order, update details, or set a default"
       >
+        {actionError && (
+          <div className="mb-4 flex items-center gap-2 rounded-lg border border-red-500/30 bg-red-500/10 px-3.5 py-2.5 font-sans text-xs text-red-400">
+            <AlertCircle size={14} className="shrink-0" />
+            <span>{actionError}</span>
+          </div>
+        )}
+
         {addresses.length === 0 ? (
           <div className="rounded-xl border border-dashed border-white/15 bg-[#1A1A1A]/50 p-8 text-center">
             <MapPin size={28} className="mx-auto text-[#FFB400]/80" />
@@ -750,8 +919,10 @@ export default function AddressSection({
                 onSelect={handleChooseFromList}
                 onEdit={(addr) => openEditForm(addr, { fromList: true })}
                 onDelete={handleDelete}
-                onSetDefault={onSetDefaultAddress}
+                onSetDefault={handleSetDefault}
                 isDeletingConfirm={confirmDeleteId === address.id}
+                isDeleting={deletingId === address.id}
+                isSettingDefault={settingDefaultId === address.id}
                 onRequestDelete={setConfirmDeleteId}
                 onCancelDelete={() => setConfirmDeleteId(null)}
               />

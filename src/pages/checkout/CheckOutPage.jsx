@@ -1,16 +1,20 @@
 // ============================================================================
 // FILE: src/pages/checkout/CheckOutPage.jsx
-// MODULE: Marvelam Apparel & Clothing (MAC) — Standalone Checkout Engine
-// ARCHITECTURE: Distraction-Free Checkout (Address -> Delivery -> Payment -> Receipt)
+// MODULE: Marvelam Apparel & Clothing (MAC) — Checkout Orchestrator
+// ARCHITECTURE: Single-Snapshot Checkout (GET /checkout/) -> Address CRUD ->
+//               Delivery & Payment Selection -> POST /orders/place-order/
 // ============================================================================
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router";
 import {
+  AlertCircle,
   Check,
   ChevronRight,
   Loader2,
+  RefreshCw,
   ShoppingBag,
+  X,
 } from "lucide-react";
 
 import { useCart } from "../../components/cart/CartContext";
@@ -24,52 +28,18 @@ import OrderSummaryCard, {
 import PaymentMethodSection from "../../components/checkout/PaymentMethodSection";
 import ReviewItemsSection from "../../components/checkout/ReviewItemsSection";
 import StockModal from "../../components/common/StockModal";
-import { isAuthenticated } from "../../utils/client";
-import { getCartItemStockState } from "../../utils/stock";
+import apiClient, { ENDPOINTS, isAuthenticated } from "../../utils/client";
+import { getCartItemStockState, parseStockError } from "../../utils/stock";
 
 // ============================================================================
-// SECTION 1: CHECKOUT STEPPER & PLACEHOLDER OPTION SEEDS (UI PREVIEW)
+// SECTION 1: CHECKOUT PROGRESS STEPPER & HELPERS
 // ============================================================================
-// What this does: Defines the 3-stage progress bar and temporary UI option
-// lists for delivery and payment until backend endpoints are wired in Step 2.
-// In simple English: Like boarding zone markers and temporary menu cards on
-// the counter before the live kitchen feed is plugged in.
+// What this does: Renders the 3-stage checkout funnel indicator and normalizes
+// backend error messages and address payloads.
+// In simple English: Like airport boarding zone markers plus a translator that
+// turns server responses into clean, readable feedback.
 
 const CHECKOUT_STEPS = ["Cart", "Checkout", "Confirmation"];
-
-const PREVIEW_DELIVERY_METHODS = [
-  {
-    id: "standard",
-    code: "standard",
-    label: "Standard Delivery",
-    eta: "3 – 5 business days",
-    fee: 0,
-  },
-  {
-    id: "express",
-    code: "express",
-    label: "Express Delivery",
-    eta: "1 – 2 business days",
-    fee: 4500,
-  },
-];
-
-const PREVIEW_PAYMENT_METHODS = [
-  {
-    id: "card",
-    code: "card",
-    label: "Pay with Card",
-    copy: "Secured by Paystack",
-    is_card: true,
-  },
-  {
-    id: "pod",
-    code: "pod",
-    label: "Pay on Delivery",
-    copy: "Cash, POS, or instant transfer",
-    is_card: false,
-  },
-];
 
 function CheckoutSteps({ currentStep }) {
   return (
@@ -107,16 +77,86 @@ function CheckoutSteps({ currentStep }) {
   );
 }
 
+function buildAddressPayload(values) {
+  return {
+    first_name: values.first_name.trim(),
+    last_name: values.last_name.trim(),
+    phone_number: values.phone_number.trim(),
+    alternative_phone_number: values.alternative_phone_number?.trim() || null,
+    email: values.email.trim(),
+    delivery_address: values.delivery_address.trim(),
+    city: values.city.trim(),
+    state: values.state.trim(),
+    country: values.country?.trim() || "Nigeria",
+    address_type: values.address_type || "HOME",
+    additional_info: values.additional_info?.trim() || "",
+    is_default: Boolean(values.is_default),
+  };
+}
+
+function parseCheckoutStockLines(lines = []) {
+  return lines.map((line, index) => {
+    const match = String(line).match(
+      /^'([^']+)'\s+only has\s+(\d+)\s+left in stock.*?requested\s+(\d+)/i
+    );
+    if (match) {
+      const [, name, available, requested] = match;
+      const availNum = Number(available);
+      return {
+        id: `stock-line-${index}-${name}`,
+        name,
+        statusText:
+          availNum === 0
+            ? `Out of stock (in cart: ${requested})`
+            : `Only ${availNum} left (in cart: ${requested})`,
+      };
+    }
+    return {
+      id: `stock-line-${index}`,
+      name: String(line),
+      statusText: "",
+    };
+  });
+}
+
+function extractServerMessage(err, fallback) {
+  if (err?.code === "ECONNABORTED") {
+    return "The payment gateway timed out before responding. No order was finalized—please try again or choose another payment method.";
+  }
+  const data = err?.response?.data;
+  if (!data) {
+    return err?.message && !err?.response
+      ? "Network error while contacting the server. Please check your connection and try again."
+      : fallback;
+  }
+  if (typeof data === "string") return data;
+  const unwrap = (val) => (Array.isArray(val) ? val[0] : val);
+  const msg =
+    unwrap(data.detail) ||
+    unwrap(data.message) ||
+    unwrap(data.error) ||
+    unwrap(data.non_field_errors);
+  if (msg) return String(msg);
+
+  const firstKey = Object.keys(data)[0];
+  if (firstKey) {
+    const val = data[firstKey];
+    return Array.isArray(val) ? `${firstKey}: ${val[0]}` : `${firstKey}: ${val}`;
+  }
+  return fallback;
+}
+
 
 
 export default function CheckOutPage() {
   const navigate = useNavigate();
-  const { cartItems, cartSummary, loading: cartLoading, refreshCart } =
-    useCart();
+  const { refreshCart } = useCart();
+
+  const authenticated = isAuthenticated();
 
   // 1. Auth gate
   useEffect(() => {
-    if (!isAuthenticated()) {
+    if (!authenticated) {
       navigate("/login", {
         state: {
           from: { pathname: "/checkout" },
@@ -125,37 +165,118 @@ export default function CheckOutPage() {
         replace: true,
       });
     }
-  }, [navigate]);
+  }, [authenticated, navigate]);
 
   const userEmail =
     localStorage.getItem("mac_user_email") ||
     sessionStorage.getItem("mac_user_email") ||
     "";
 
-  // 2. Address book & selection state (ready for backend address CRUD wiring)
+  // 2. Live checkout snapshot state from GET /api/v1/checkout/
+  const [checkoutLoading, setCheckoutLoading] = useState(authenticated);
+  const [checkoutError, setCheckoutError] = useState("");
   const [addresses, setAddresses] = useState([]);
+  const [deliveryMethods, setDeliveryMethods] = useState([]);
+  const [paymentMethods, setPaymentMethods] = useState([]);
+  const [checkoutItems, setCheckoutItems] = useState([]);
+  const [orderSummary, setOrderSummary] = useState({});
+
+  // 3. User selections (delivery & payment start null so buyer picks explicitly)
   const [selectedAddressId, setSelectedAddressId] = useState(null);
-
-  // 3. Delivery & payment selections (unselected by default so buyer picks explicitly)
-  const [deliveryMethods] = useState(PREVIEW_DELIVERY_METHODS);
   const [selectedDeliveryId, setSelectedDeliveryId] = useState(null);
-
-  const [paymentMethods] = useState(PREVIEW_PAYMENT_METHODS);
   const [selectedPaymentId, setSelectedPaymentId] = useState(null);
 
   const [sectionErrors, setSectionErrors] = useState({});
+  const [submitError, setSubmitError] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [orderResult, setOrderResult] = useState(null);
   const [stockModalDismissed, setStockModalDismissed] = useState(false);
+  const [serverStockModal, setServerStockModal] = useState(null);
 
-  // 4. Normalize live CartContext items
+  const applyCheckoutSnapshot = useCallback((data = {}) => {
+    const nextAddresses = Array.isArray(data.delivery_address)
+      ? data.delivery_address
+      : [];
+    const nextDeliveryMethods = (
+      Array.isArray(data.delivery_methods) ? data.delivery_methods : []
+    ).filter(
+      (m) => !m.status || String(m.status).toUpperCase() === "ACTIVE"
+    );
+    const nextPaymentMethods = (
+      Array.isArray(data.payment_methods) ? data.payment_methods : []
+    ).filter(
+      (m) => !m.status || String(m.status).toUpperCase() === "ACTIVE"
+    );
+    const nextItems = Array.isArray(data.items) ? data.items : [];
+    const nextSummary = data.order_summary || {};
+
+    setAddresses(nextAddresses);
+    setDeliveryMethods(nextDeliveryMethods);
+    setPaymentMethods(nextPaymentMethods);
+    setCheckoutItems(nextItems);
+    setOrderSummary(nextSummary);
+  }, []);
+
+  const loadCheckoutSnapshot = useCallback(
+    async ({ silent = false } = {}) => {
+      if (!isAuthenticated()) return;
+      try {
+        const response = await apiClient.get(ENDPOINTS.CHECKOUT);
+        applyCheckoutSnapshot(response?.data || {});
+        setCheckoutError("");
+      } catch (err) {
+        if (!silent) {
+          setCheckoutError(
+            extractServerMessage(
+              err,
+              "Unable to load your checkout details. Please try again."
+            )
+          );
+        }
+      } finally {
+        if (!silent) {
+          setCheckoutLoading(false);
+        }
+      }
+    },
+    [applyCheckoutSnapshot]
+  );
+
+  useEffect(() => {
+    if (!authenticated) return;
+    let active = true;
+    apiClient
+      .get(ENDPOINTS.CHECKOUT)
+      .then((response) => {
+        if (!active) return;
+        applyCheckoutSnapshot(response?.data || {});
+        setCheckoutError("");
+      })
+      .catch((err) => {
+        if (!active) return;
+        setCheckoutError(
+          extractServerMessage(
+            err,
+            "Unable to load your checkout details. Please try again."
+          )
+        );
+      })
+      .finally(() => {
+        if (active) setCheckoutLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [authenticated, applyCheckoutSnapshot]);
+
+  // 4. Normalize items from GET /api/v1/checkout/
   const displayItems = useMemo(() => {
-    if (!Array.isArray(cartItems) || cartItems.length === 0) return [];
-    return cartItems.map((item) => {
+    if (!Array.isArray(checkoutItems) || checkoutItems.length === 0) return [];
+    return checkoutItems.map((item) => {
       const qty = Math.max(1, Number(item.quantity || 1));
       const unitPrice = Number(item.discounted_price || item.actual_price || 0);
       return {
-        uniqueId: item.itemId || item.id,
+        uniqueId: item.id || item.itemId,
         name: item.name || "Luxury Apparel",
         color: item.color || "",
         size: item.size || "",
@@ -166,20 +287,20 @@ export default function CheckOutPage() {
         image:
           item.image ||
           item.pry_image ||
-          `https://picsum.photos/seed/${item.itemId || item.id}/100/125`,
+          `https://picsum.photos/seed/${item.id || item.itemId}/100/125`,
       };
     });
-  }, [cartItems]);
+  }, [checkoutItems]);
 
-  // 5. Evaluate live stock constraints across bag items
+  // 5. Evaluate live stock constraints across checkout items
   const invalidStockItems = useMemo(() => {
-    if (!Array.isArray(cartItems)) return [];
-    return cartItems.reduce((acc, item) => {
+    if (!Array.isArray(checkoutItems)) return [];
+    return checkoutItems.reduce((acc, item) => {
       const { isOutOfStock, isOverLimit, availableStock } =
         getCartItemStockState(item);
       if (isOutOfStock || isOverLimit) {
         acc.push({
-          id: item.itemId || item.id,
+          id: item.id || item.itemId,
           name: item.name,
           statusText: isOutOfStock
             ? "Out of Stock"
@@ -188,24 +309,15 @@ export default function CheckOutPage() {
       }
       return acc;
     }, []);
-  }, [cartItems]);
+  }, [checkoutItems]);
 
   const hasStockIssues = invalidStockItems.length > 0;
-  const stockModalOpen = hasStockIssues && !orderResult && !stockModalDismissed;
+  const stockModalOpen =
+    (hasStockIssues || Boolean(serverStockModal)) &&
+    !orderResult &&
+    !stockModalDismissed;
 
-  // 6. Totals anchored to CartContext summary
-  const subtotal = Number(cartSummary?.subTotal || 0);
-  const bagDiscount = Number(cartSummary?.totalDiscount || 0);
-  const totalQuantity = Number(
-    cartSummary?.totalQuantity ||
-      displayItems.reduce((sum, i) => sum + i.qty, 0)
-  );
-  const selectedDelivery = deliveryMethods.find(
-    (m) => String(m.id) === String(selectedDeliveryId)
-  );
-  const selectedPayment = paymentMethods.find(
-    (p) => String(p.id) === String(selectedPaymentId)
-  );
+  // 6. Active selections & live totals from GET /api/v1/checkout/
   const defaultAddress = addresses.find((a) => Boolean(a.is_default)) || null;
   const effectiveSelectedAddressId =
     selectedAddressId &&
@@ -217,61 +329,111 @@ export default function CheckOutPage() {
       (a) => String(a.id) === String(effectiveSelectedAddressId)
     ) || null;
 
-  const deliveryFee = Number(
-    selectedDelivery?.fee ?? selectedDelivery?.price ?? 0
+  const selectedDelivery =
+    deliveryMethods.find(
+      (m) =>
+        selectedDeliveryId !== null &&
+        selectedDeliveryId !== undefined &&
+        String(m.id) === String(selectedDeliveryId)
+    ) || null;
+
+  const selectedPayment =
+    paymentMethods.find(
+      (p) =>
+        selectedPaymentId !== null &&
+        selectedPaymentId !== undefined &&
+        String(p.id) === String(selectedPaymentId)
+    ) || null;
+
+  const subtotal = Number(orderSummary?.cart_total_actual_price || 0);
+  const bagDiscount = Number(orderSummary?.cart_total_discount || 0);
+  const totalQuantity = Number(
+    orderSummary?.total_item_quantity ??
+      displayItems.reduce((sum, i) => sum + i.qty, 0)
   );
+  const deliveryFee = selectedDelivery
+    ? Number(selectedDelivery.cost ?? selectedDelivery.fee ?? selectedDelivery.price ?? 0)
+    : Number(orderSummary?.shipping_fee || 0);
   const bagPayable = Number(
-    cartSummary?.totalDiscountedPrice ?? Math.max(0, subtotal - bagDiscount)
+    orderSummary?.cart_total_discounted_price ??
+      Math.max(0, subtotal - bagDiscount)
   );
   const totalDue = Math.max(0, bagPayable + deliveryFee);
 
   const currentStep = orderResult ? 2 : 1;
 
-  // 7. Local Address CRUD handlers (to be connected to backend address endpoints)
-  const handleSaveAddress = (payload) => {
-    const isEditing = Boolean(payload.id);
-    const nextId = payload.id || `addr-${Date.now()}`;
-    const shouldBeDefault = Boolean(payload.is_default);
+  // 7. Real Backend Address CRUD Handlers
+  const handleSaveAddress = async (values) => {
+    const payload = buildAddressPayload(values);
+    const isEditing = Boolean(values.id);
 
-    setAddresses((prev) =>
-      isEditing
-        ? prev.map((addr) =>
-            addr.id === nextId
-              ? { ...payload, id: nextId, is_default: shouldBeDefault }
-              : shouldBeDefault
-                ? { ...addr, is_default: false }
-                : addr
-          )
-        : [
-            ...(shouldBeDefault
-              ? prev.map((addr) => ({ ...addr, is_default: false }))
-              : prev),
-            { ...payload, id: nextId, is_default: shouldBeDefault },
-          ]
-    );
+    if (isEditing) {
+      const response = await apiClient.patch(
+        ENDPOINTS.DELIVERY_ADDRESS_MANAGE(values.id),
+        payload
+      );
+      const updated = response?.data?.data || response?.data || {
+        ...payload,
+        id: values.id,
+      };
+      const nextId = updated.id || values.id;
 
-    setSelectedAddressId(nextId);
+      setAddresses((prev) =>
+        prev.map((addr) =>
+          String(addr.id) === String(nextId)
+            ? { ...addr, ...updated, id: nextId }
+            : updated.is_default || payload.is_default
+              ? { ...addr, is_default: false }
+              : addr
+        )
+      );
+      setSelectedAddressId(nextId);
+    } else {
+      const response = await apiClient.post(ENDPOINTS.DELIVERY_ADDRESS, payload);
+      const created = response?.data?.data || response?.data;
+
+      if (created?.id) {
+        setAddresses((prev) => [
+          ...(created.is_default || payload.is_default
+            ? prev.map((addr) => ({ ...addr, is_default: false }))
+            : prev),
+          created,
+        ]);
+        setSelectedAddressId(created.id);
+      } else {
+        await loadCheckoutSnapshot({ silent: true });
+      }
+    }
+
     setSectionErrors((prev) => ({ ...prev, address: undefined }));
   };
 
-  const handleDeleteAddress = (id) => {
-    setAddresses((prev) => prev.filter((addr) => addr.id !== id));
-    if (String(selectedAddressId) === String(id)) {
+  const handleDeleteAddress = async (addressId) => {
+    await apiClient.delete(ENDPOINTS.DELIVERY_ADDRESS_MANAGE(addressId));
+    setAddresses((prev) =>
+      prev.filter((addr) => String(addr.id) !== String(addressId))
+    );
+    if (String(selectedAddressId) === String(addressId)) {
       setSelectedAddressId(null);
     }
   };
 
-  const handleSetDefaultAddress = (id) => {
+  const handleSetDefaultAddress = async (addressId) => {
+    await apiClient.patch(ENDPOINTS.DELIVERY_ADDRESS_MANAGE(addressId), {
+      is_default: true,
+    });
     setAddresses((prev) =>
       prev.map((addr) => ({
         ...addr,
-        is_default: addr.id === id,
+        is_default: String(addr.id) === String(addressId),
       }))
     );
   };
 
-  // 8. Place Order Gate (UI validation ready for ENDPOINTS.CHECKOUT wiring)
-  const handlePlaceOrder = () => {
+  // 8. Place Order Submission (POST /api/v1/orders/place-order/)
+  const handlePlaceOrder = async () => {
+    setSubmitError("");
+
     if (hasStockIssues) {
       setStockModalDismissed(false);
       return;
@@ -281,7 +443,7 @@ export default function CheckOutPage() {
     if (!selectedAddress) {
       nextErrors.address =
         addresses.length === 0
-          ? "Please save a delivery address before placing your order."
+          ? "Please create and save a delivery address before placing your order."
           : "Please select a delivery address.";
     }
     if (!selectedDelivery) {
@@ -308,28 +470,93 @@ export default function CheckOutPage() {
     setSectionErrors({});
     setIsSubmitting(true);
 
-    // Preview transition until backend checkout payload/response contract is wired
-    setTimeout(() => {
-      const generatedId = `MAC-${Math.floor(10000 + Math.random() * 90000)}`;
+    try {
+      const response = await apiClient.post(ENDPOINTS.PLACE_ORDER, {
+        delivery_address_id: selectedAddress.id,
+        delivery_method_id: selectedDelivery.id,
+        payment_method_id: selectedPayment.id,
+      });
+
+      const resData = response?.data?.data || response?.data || {};
+
+      // Branch A: Paystack / Gateway Redirect
+      if (resData.authorization_url) {
+        window.location.assign(resData.authorization_url);
+        return;
+      }
+
+      // Guard: gateway order created without redirect URL must not render COD confirmation
+      const paymentCode = String(selectedPayment.code || "").toLowerCase();
+      const isOnlinePayment =
+        paymentCode.includes("paystack") || paymentCode.includes("card");
+      if (isOnlinePayment || resData.status === "CREATED") {
+        setIsSubmitting(false);
+        setSubmitError(
+          "Payment gateway link could not be generated. Please try again or choose Cash on Delivery."
+        );
+        window.scrollTo({ top: 0, behavior: "smooth" });
+        return;
+      }
+
+      // Branch B: Cash on Delivery / Immediate Order Confirmation
       setOrderResult({
-        orderId: generatedId,
+        orderId:
+          resData.order_number || resData.order_id || resData.id || "Confirmed",
+        message: resData.message || "",
+        dateCreated: resData.date_created || "",
+        paymentStatus: resData.payment_status || "PENDING",
         ...selectedAddress,
         deliveryMethodLabel:
-          selectedDelivery.label || selectedDelivery.name || "Standard Delivery",
+          selectedDelivery.name_display ||
+          selectedDelivery.label ||
+          selectedDelivery.name ||
+          "Delivery",
         paymentMethodLabel:
-          selectedPayment.label || selectedPayment.name || "Pay with Card",
+          selectedPayment.display_code ||
+          selectedPayment.label ||
+          selectedPayment.code ||
+          "Cash on Delivery",
         items: displayItems,
         total: totalDue,
       });
+
       setIsSubmitting(false);
       refreshCart?.();
       window.scrollTo({ top: 0, behavior: "smooth" });
-    }, 500);
+    } catch (err) {
+      setIsSubmitting(false);
+      const stockErr = parseStockError(err);
+      if (stockErr.isStockError) {
+        await loadCheckoutSnapshot({ silent: true });
+        refreshCart?.();
+        const parsedItems =
+          stockErr.items.length > 0
+            ? parseCheckoutStockLines(stockErr.items)
+            : [];
+        setServerStockModal({
+          title: "Inventory Updated — Action Required",
+          message:
+            stockErr.items.length > 0
+              ? "Some items in your cart are out of stock or exceed what is currently available. Your cart items have been preserved—return to your cart to reduce quantities or remove unavailable items."
+              : `${stockErr.message} Your cart items have been preserved—return to your cart to update quantities or remove unavailable items.`,
+          items: parsedItems,
+        });
+        setStockModalDismissed(false);
+        return;
+      }
+
+      setSubmitError(
+        extractServerMessage(
+          err,
+          "Unable to place your order right now. Please try again."
+        )
+      );
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
   };
 
   return (
     <div className="min-h-screen bg-[#0F0F0F] font-sans text-white antialiased">
-
       <main className="mx-auto max-w-7xl px-4 pb-24 pt-6 sm:px-8 lg:pb-16">
         {/* Breadcrumb */}
         <nav
@@ -360,12 +587,41 @@ export default function CheckOutPage() {
             orderResult={orderResult}
             onReturnToCatalog={() => navigate("/ready-made")}
           />
-        ) : cartLoading && displayItems.length === 0 ? (
+        ) : checkoutLoading ? (
           <div className="flex min-h-[45vh] flex-col items-center justify-center rounded-2xl border border-white/10 bg-[#151515] p-10 text-center">
             <Loader2 size={28} className="animate-spin text-[#FFB400]" />
             <p className="mt-3 font-sans text-sm text-white/65">
-              Loading your bag details...
+              Loading your checkout details...
             </p>
+          </div>
+        ) : checkoutError ? (
+          <div className="mx-auto flex max-w-lg flex-col items-center justify-center rounded-2xl border border-red-500/25 bg-[#151515] p-10 text-center">
+            <AlertCircle size={32} className="text-red-400" />
+            <h1 className="mt-4 font-display text-2xl font-semibold text-[#F9FAFB]">
+              Unable to Load Checkout
+            </h1>
+            <p className="mt-2 font-sans text-sm text-white/65">
+              {checkoutError}
+            </p>
+            <div className="mt-6 flex flex-wrap justify-center gap-3">
+              <button
+                type="button"
+                onClick={() => {
+                  setCheckoutLoading(true);
+                  setCheckoutError("");
+                  loadCheckoutSnapshot();
+                }}
+                className="inline-flex items-center gap-2 rounded-xl bg-[#FFB400] px-6 py-3 font-sans text-xs font-bold text-[#0F0F0F] transition-colors hover:bg-[#FFB400]/90 cursor-pointer"
+              >
+                <RefreshCw size={14} /> Try Again
+              </button>
+              <Link
+                to="/cart"
+                className="rounded-xl border border-white/15 px-6 py-3 font-sans text-xs font-semibold text-white/80 transition-colors hover:border-[#FFB400] hover:text-[#FFB400]"
+              >
+                Return to Cart
+              </Link>
+            </div>
           </div>
         ) : displayItems.length === 0 ? (
           <div className="mx-auto flex max-w-lg flex-col items-center justify-center rounded-2xl border border-white/10 bg-[#151515] p-10 text-center">
@@ -412,10 +668,36 @@ export default function CheckOutPage() {
                   Checkout
                 </h1>
                 <p className="mt-1 font-sans text-xs text-white/55 sm:text-sm">
-                  Complete your delivery, payment, and order review in four quick steps.
+                  Complete your delivery, payment, and order review in four
+                  quick steps.
                 </p>
               </div>
             </div>
+
+            {submitError && (
+              <div
+                role="alert"
+                className="mb-6 flex items-start justify-between gap-3 rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 font-sans text-xs text-red-400"
+              >
+                <div className="flex items-start gap-2.5">
+                  <AlertCircle size={16} className="mt-0.5 shrink-0" />
+                  <div>
+                    <p className="font-semibold text-red-300">{submitError}</p>
+                    <p className="mt-0.5 text-red-400/85">
+                      You can retry or select a different payment method below.
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setSubmitError("")}
+                  aria-label="Dismiss error"
+                  className="rounded p-1 text-red-400/70 transition-colors hover:bg-red-500/15 hover:text-red-300 cursor-pointer"
+                >
+                  <X size={14} />
+                </button>
+              </div>
+            )}
 
             <div className="grid gap-8 lg:grid-cols-[1.45fr_1fr]">
               {/* Left Column: 1. Address -> 2. Delivery -> 3. Payment -> 4. Review Items */}
@@ -425,6 +707,7 @@ export default function CheckOutPage() {
                   selectedAddressId={effectiveSelectedAddressId}
                   onSelectAddress={(id) => {
                     setSelectedAddressId(id);
+                    setSubmitError("");
                     setSectionErrors((prev) => ({
                       ...prev,
                       address: undefined,
@@ -442,6 +725,7 @@ export default function CheckOutPage() {
                   selectedId={selectedDeliveryId}
                   onSelect={(id) => {
                     setSelectedDeliveryId(id);
+                    setSubmitError("");
                     setSectionErrors((prev) => ({
                       ...prev,
                       delivery: undefined,
@@ -455,6 +739,7 @@ export default function CheckOutPage() {
                   selectedId={selectedPaymentId}
                   onSelect={(id) => {
                     setSelectedPaymentId(id);
+                    setSubmitError("");
                     setSectionErrors((prev) => ({
                       ...prev,
                       payment: undefined,
@@ -481,6 +766,7 @@ export default function CheckOutPage() {
                   onPlaceOrder={handlePlaceOrder}
                   isSubmitting={isSubmitting}
                   disabled={hasStockIssues}
+                  errorMessage={submitError}
                 />
               </aside>
             </div>
@@ -489,7 +775,7 @@ export default function CheckOutPage() {
       </main>
 
       {/* Mobile Sticky Bottom Checkout Bar */}
-      {!orderResult && displayItems.length > 0 && (
+      {!orderResult && !checkoutLoading && !checkoutError && displayItems.length > 0 && (
         <MobileStickyCheckoutBar
           total={totalDue}
           onPlaceOrder={handlePlaceOrder}
@@ -500,13 +786,30 @@ export default function CheckOutPage() {
 
       <StockModal
         isOpen={stockModalOpen}
-        onClose={() => setStockModalDismissed(true)}
-        title="Action Required Before Checkout"
-        message="Some items in your bag are out of stock or exceed available inventory. Please update your bag before placing your order."
-        items={invalidStockItems}
+        onClose={() => {
+          setStockModalDismissed(true);
+          setServerStockModal(null);
+        }}
+        title={serverStockModal?.title || "Action Required Before Checkout"}
+        message={
+          serverStockModal?.message ||
+          "Some items in your bag are out of stock or exceed available inventory. Your cart items have been preserved—go back to your cart to reduce quantities or remove unavailable items."
+        }
+        items={
+          serverStockModal?.items?.length
+            ? serverStockModal.items
+            : invalidStockItems
+        }
         primaryAction={{
-          label: "Return to Cart",
+          label: "Go to Cart",
           onClick: () => navigate("/cart"),
+        }}
+        secondaryAction={{
+          label: "Dismiss",
+          onClick: () => {
+            setStockModalDismissed(true);
+            setServerStockModal(null);
+          },
         }}
       />
     </div>

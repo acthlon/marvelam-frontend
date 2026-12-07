@@ -1,7 +1,13 @@
 import { Check, Truck, Zap } from "lucide-react";
 import formatNaira from "../../utils/formatNaira";
 
-
+// ============================================================================
+// SECTION 1: DELIVERY METHOD SELECTOR
+// ============================================================================
+// What this does: Renders selectable shipping tiers returned by GET /api/v1/checkout/
+// (`id`, `name`, `name_display`, `description`, `cost`, `estimated_date`, `status`).
+// In simple English: Like choosing between standard, express, or priority courier
+// at the counter, where each option shows its arrival window and exact cost.
 
 export default function DeliveryMethodSection({
   methods = [],
@@ -18,7 +24,7 @@ export default function DeliveryMethodSection({
       <div className="flex items-center gap-3">
         <span
           className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full border font-sans text-xs font-semibold transition-colors ${
-            selectedId
+            selectedId !== null && selectedId !== undefined
               ? "border-[#FFB400]/60 bg-[#FFB400]/10 text-[#FFB400]"
               : "border-white/15 bg-[#1E1E1E] text-white/80"
           }`}
@@ -42,11 +48,11 @@ export default function DeliveryMethodSection({
       )}
 
       {isLoading ? (
-        <div className="mt-5 space-y-2.5">
+        <div className="mt-5 grid gap-3 sm:grid-cols-2">
           {[1, 2].map((key) => (
             <div
               key={key}
-              className="h-16 w-full animate-pulse rounded-xl border border-white/10 bg-[#1A1A1A]"
+              className="h-24 w-full animate-pulse rounded-xl border border-white/10 bg-[#1A1A1A]"
             />
           ))}
         </div>
@@ -57,12 +63,19 @@ export default function DeliveryMethodSection({
       ) : (
         <div className="mt-5 grid gap-3 sm:grid-cols-2">
           {methods.map((option) => {
-            const isSelected = String(selectedId) === String(option.id);
-            const isExpress =
-              String(option.code || option.id || option.label)
-                .toLowerCase()
-                .includes("express");
-            const fee = Number(option.fee ?? option.price ?? 0);
+            const isSelected =
+              selectedId !== null &&
+              selectedId !== undefined &&
+              String(selectedId) === String(option.id);
+            const title = option.name_display || option.label || option.name;
+            const keyStr = String(option.name || title || "").toLowerCase();
+            const isPriority =
+              keyStr.includes("express") || keyStr.includes("premium");
+            const fee = Number(
+              option.cost ?? option.fee ?? option.price ?? 0
+            );
+            const timing =
+              option.estimated_date || option.eta || option.description;
 
             return (
               <button
@@ -89,24 +102,33 @@ export default function DeliveryMethodSection({
 
                   <div>
                     <div className="flex items-center gap-1.5">
-                      {isExpress ? (
+                      {isPriority ? (
                         <Zap
                           size={14}
-                          className={isSelected ? "text-[#FFB400]" : "text-white/55"}
+                          className={
+                            isSelected ? "text-[#FFB400]" : "text-white/55"
+                          }
                         />
                       ) : (
                         <Truck
                           size={14}
-                          className={isSelected ? "text-[#FFB400]" : "text-white/55"}
+                          className={
+                            isSelected ? "text-[#FFB400]" : "text-white/55"
+                          }
                         />
                       )}
                       <span className="font-sans text-sm font-semibold text-white">
-                        {option.label || option.name}
+                        {title}
                       </span>
                     </div>
-                    {(option.eta || option.description) && (
-                      <p className="mt-1 font-sans text-xs text-white/50">
-                        {option.eta || option.description}
+                    {option.description && (
+                      <p className="mt-1 font-sans text-xs text-white/55">
+                        {option.description}
+                      </p>
+                    )}
+                    {timing && timing !== option.description && (
+                      <p className="mt-1 font-sans text-[11px] text-white/45">
+                        {timing}
                       </p>
                     )}
                   </div>
