@@ -15,6 +15,7 @@ import { SignUp, Login, ForgotPassword, PasswordReset } from "./pages/auth";
 import ScrollToTop from "./components/common/ScrollToTop";
 import CheckOutPage from "./pages/checkout/CheckOutPage";
 import AccountProfilePage from "./pages/account/AcccountProfilePage"
+import NotFoundPage from "./pages/not-found/NotFoundPage";
 
 
 function App() {
@@ -44,6 +45,7 @@ function App() {
           <Route path="/checkout" element={<CheckOutPage />} />
           <Route path="/account" element={<AccountProfilePage />} />
           <Route path="/account/orders" element={<OrderHistory />} />
+          <Route path="*" element={<NotFoundPage />} />
         </Route>
       </Routes>
     </>
