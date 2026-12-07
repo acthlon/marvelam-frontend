@@ -30,8 +30,8 @@ const FOOTER_COLUMNS = [
     links: [
       { label: "About Us", path: "/about" },
       { label: "Our Stores", path: "/catalog" },
-      { label: "Privacy Policy", path: "/about" },
-      { label: "Terms & Conditions", path: "/about" },
+      { label: "Privacy Policy", path: "/privacy" },
+      { label: "Terms & Conditions", path: "/terms" },
     ],
   },
 ];

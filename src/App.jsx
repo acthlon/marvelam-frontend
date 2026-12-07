@@ -16,6 +16,7 @@ import ScrollToTop from "./components/common/ScrollToTop";
 import CheckOutPage from "./pages/checkout/CheckOutPage";
 import AccountProfilePage from "./pages/account/AcccountProfilePage"
 import NotFoundPage from "./pages/not-found/NotFoundPage";
+import LegalPage from "./pages/legal/LegalPage";
 
 
 function App() {
@@ -45,6 +46,8 @@ function App() {
           <Route path="/checkout" element={<CheckOutPage />} />
           <Route path="/account" element={<AccountProfilePage />} />
           <Route path="/account/orders" element={<OrderHistory />} />
+          <Route path="/terms" element={<LegalPage defaultDoc="terms" />} />
+          <Route path="/privacy" element={<LegalPage defaultDoc="privacy" />} />
           <Route path="*" element={<NotFoundPage />} />
         </Route>
       </Routes>
