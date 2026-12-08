@@ -68,7 +68,7 @@ export default function ReviewItemsSection({ items = [], totalQuantity = 0 }) {
                     alt={item.name}
                     className="h-16 w-14 rounded-lg bg-neutral-800 object-cover sm:h-20 sm:w-16"
                   />
-                  <span className="absolute -right-1.5 -top-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-[#FFB400] font-sans text-[10px] font-bold text-[#0F0F0F] shadow-sm">
+                  <span className="absolute -right-2 -top-2 flex h-6 min-w-6 items-center justify-center rounded-full bg-[#FFB400] px-1.5 font-mono text-xs font-bold leading-none text-[#0F0F0F] ring-2 ring-[#151515] shadow-sm tabular-nums">
                     {item.qty}
                   </span>
                 </div>
