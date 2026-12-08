@@ -84,15 +84,19 @@ export default function Login() {
 
             // 3. Extract access and refresh tokens (defensively supports all DRF / SimpleJWT shapes)
             const responseData = response.data || {};
-            const accessToken = responseData.access_token || responseData?.access_token
-
-            const refreshToken = responseData.refresh_token || responseData?.refresh_token
+            const accessToken = responseData.access_token || responseData.access || responseData.token;
+            const refreshToken = responseData.refresh_token || responseData.refresh;
 
             if (accessToken) {
                 setAuthSession({
                     accessToken,
                     refreshToken,
                     email: formData.email.trim(),
+                    userId:
+                        responseData.user?.id ||
+                        responseData.user_id ||
+                        responseData.pk ||
+                        responseData.id,
                     rememberMe: formData.rememberMe,
                 });
 

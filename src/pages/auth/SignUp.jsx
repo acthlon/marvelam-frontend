@@ -173,6 +173,11 @@ export default function SignUp() {
                         accessToken,
                         refreshToken,
                         email: formData.email.trim(),
+                        userId:
+                            loginData.user?.id ||
+                            loginData.user_id ||
+                            loginData.pk ||
+                            loginData.id,
                         rememberMe: true,
                     });
 

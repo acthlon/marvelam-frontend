@@ -5,6 +5,7 @@ export const API_BASE_URL = (
     import.meta.env.VITE_API_BASE_URL || "https://marvelam.onrender.com/").replace(/\/?$/, "/");
 
 
+
 export const apiClient = axios.create({
     baseURL: API_BASE_URL,
     headers: {
@@ -24,6 +25,8 @@ export const ENDPOINTS = {
     LOGOUT: "api/v1/auth/logout/",
     PASSWORD_RESET: "api/v1/auth/password-reset/",
     PASSWORD_RESET_CONFIRM: (userId, token) => `api/v1/auth/password-reset/${userId}/${token}/`,
+    USER_PROFILE: (pk) => `api/v1/auth/profile/${pk}/`,
+    UPDATE_PASSWORD: (pk) => `api/v1/auth/update-password/${pk}/`,
     ORDERS: "api/v1/orders/index/",
     ORDER_DETAILS: (orderNumber) => `api/v1/orders/${orderNumber}/details/`,
     PRODUCTS: "api/v1/products/",
@@ -44,6 +47,7 @@ export const ENDPOINTS = {
 const TOKEN_KEY = "mac_auth_token";
 const REFRESH_KEY = "mac_refresh_token";
 const USER_KEY = "mac_user_email";
+const USER_ID_KEY = "mac_user_id";
 
 export const getAuthToken = () => {
     return localStorage.getItem(TOKEN_KEY) || sessionStorage.getItem(TOKEN_KEY) || null;
@@ -53,25 +57,36 @@ export const getRefreshToken = () => {
     return localStorage.getItem(REFRESH_KEY) || sessionStorage.getItem(REFRESH_KEY) || null;
 };
 
-export const setAuthSession = ({ accessToken, refreshToken, email, rememberMe = true }) => {
+const decodeJwtPayload = (token) => {
+    if (!token || typeof token !== "string") return null;
+    try {
+        const segments = token.split(".");
+        if (segments.length < 2) return null;
+        const base64 = segments[1].replace(/-/g, "+").replace(/_/g, "/");
+        const padded = base64.padEnd(base64.length + ((4 - (base64.length % 4)) % 4), "=");
+        return JSON.parse(atob(padded));
+    } catch {
+        return null;
+    }
+};
+
+export const getUserId = () => {
+    const storedId = localStorage.getItem(USER_ID_KEY) || sessionStorage.getItem(USER_ID_KEY);
+    if (storedId) return storedId;
+
+    const payload = decodeJwtPayload(getAuthToken());
+    if (!payload) return null;
+    return payload.user_id || payload.sub || payload.id || payload.pk || null;
+};
+
+export const setAuthSession = ({ accessToken, refreshToken, email, userId, rememberMe = true }) => {
     try {
         const storage = rememberMe ? localStorage : sessionStorage;
 
-        console.log({
-            "TOKEN_KEY BEFORE_LOGININ": localStorage.getItem(TOKEN_KEY),
-            "REFRESH_KEY BEFORE_LOGININ": localStorage.getItem(REFRESH_KEY),
-            "USER_KEY BEFORE_LOGININ": localStorage.getItem(USER_KEY),
-        })
         if (accessToken) storage.setItem(TOKEN_KEY, accessToken);
         if (refreshToken) storage.setItem(REFRESH_KEY, refreshToken);
         if (email) storage.setItem(USER_KEY, email);
-
-        console.log({
-            "TOKEN_KEY AFTER_LOGIN": localStorage.getItem(TOKEN_KEY),
-            "REFRESH_KEY AFTER_LOGIN": localStorage.getItem(REFRESH_KEY),
-            "USER_KEY AFTER_LOGIN": localStorage.getItem(USER_KEY),
-        })
-
+        if (userId) storage.setItem(USER_ID_KEY, String(userId));
     } catch (err) {
         console.error("Storage write error:", err);
     }
@@ -83,39 +98,23 @@ export const logout = async () => {
     const accessToken = getAuthToken();
     const refreshToken = getRefreshToken();
     try {
-
         if (refreshToken || accessToken) {
-
             await apiClient.post(ENDPOINTS.LOGOUT, {
                 refresh: refreshToken,
                 access: accessToken,
             });
         }
     } catch (err) {
-
         console.warn("Backend token revocation failed, proceeding with local purge:", err);
     } finally {
-
-
-
-        console.log({
-            "TOKEN_KEY BEFORE_SIGNOUT": localStorage.getItem(TOKEN_KEY),
-            "REFRESH_KEY BEFORE_SIGNOUT": localStorage.getItem(REFRESH_KEY),
-            "USER_KEY BEFORE_SIGNOUT": localStorage.getItem(USER_KEY),
-        })
-
         localStorage.removeItem(TOKEN_KEY);
         localStorage.removeItem(REFRESH_KEY);
         localStorage.removeItem(USER_KEY);
+        localStorage.removeItem(USER_ID_KEY);
         sessionStorage.removeItem(TOKEN_KEY);
         sessionStorage.removeItem(REFRESH_KEY);
         sessionStorage.removeItem(USER_KEY);
-
-        console.log({
-            "TOKEN_KEY": localStorage.getItem(TOKEN_KEY),
-            "REFRESH_KEY": localStorage.getItem(REFRESH_KEY),
-            "USER_KEY": localStorage.getItem(USER_KEY),
-        })
+        sessionStorage.removeItem(USER_ID_KEY);
 
         // Broadcast a custom event so protected routes and headers update immediately
         window.dispatchEvent(new CustomEvent("auth:session-expired"));
