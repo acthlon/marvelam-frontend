@@ -145,62 +145,7 @@ export default function SignUp() {
                 confirm_password: formData.confirmPassword,
             });
 
-            // 4. Attempt auto-login immediately following registration
-            try {
-                const loginRes = await apiClient.post(ENDPOINTS.LOGIN, {
-                    email: formData.email.trim(),
-                    password: formData.password,
-                });
 
-                const loginData = loginRes.data || {};
-                const accessToken =
-                    loginData.access ||
-                    loginData.access_token ||
-                    loginData.token ||
-                    loginData.tokens?.access ||
-                    loginData.data?.access ||
-                    loginData.data?.access_token;
-
-                const refreshToken =
-                    loginData.refresh ||
-                    loginData.refresh_token ||
-                    loginData.tokens?.refresh ||
-                    loginData.data?.refresh ||
-                    loginData.data?.refresh_token;
-
-                if (accessToken) {
-                    setAuthSession({
-                        accessToken,
-                        refreshToken,
-                        email: formData.email.trim(),
-                        userId:
-                            loginData.user?.id ||
-                            loginData.user_id ||
-                            loginData.pk ||
-                            loginData.id,
-                        rememberMe: true,
-                    });
-
-                    await refreshCart();
-                    localStorage.removeItem("guest_cart_id");
-
-                    setSuccessMsg("Account created successfully! Welcome to Marvelam.");
-
-                    setTimeout(() => {
-                        const redirectTarget =
-                            location.state?.from?.pathname ||
-                            (typeof location.state?.from === "string" ? location.state.from : null) ||
-                            "/";
-                        navigate(redirectTarget, { replace: true });
-                    }, 800);
-                    return;
-                }
-            } catch (autoLoginErr) {
-                console.info(
-                    "Auto-login skipped (backend may require manual email activation):",
-                    autoLoginErr?.message
-                );
-            }
 
             localStorage.setItem("mac_registered_email", formData.email.trim());
             setIsRegistered(true);
@@ -288,14 +233,18 @@ export default function SignUp() {
                                     <span className="text-white font-semibold">{formData.email}</span>. <br />
                                     Click the link in your email to activate your account, then sign in.
                                 </p>
-                                <Link
+
+
+                                {/* <Link
                                     to="/login"
                                     state={{ ...location.state, email: formData.email.trim() }}
                                     className="w-full flex items-center justify-center gap-2 rounded-xl bg-[#FFB400] py-3.5 px-4 font-sans text-xs sm:text-sm font-bold tracking-wide text-[#0F0F0F] shadow-lg shadow-[#FFB400]/25 hover:bg-[#FFB400]/90 transition-all"
                                 >
                                     <span>Proceed to Sign In</span>
                                     <ArrowRight size={16} />
-                                </Link>
+                                </Link> */}
+
+
                                 <div className="mt-6 pt-5 border-t border-white/10 space-y-3">
                                     {/* Feedback Toast */}
                                     {resendFeedback && (
@@ -307,6 +256,8 @@ export default function SignUp() {
                                             <span>{resendFeedback}</span>
                                         </div>
                                     )}
+
+
                                     {/* Dynamic Timer / Action Line */}
                                     <div className="text-xs text-neutral-400 flex flex-col sm:flex-row items-center justify-center gap-1.5">
                                         <span>Didn't receive the email?</span>
@@ -328,8 +279,9 @@ export default function SignUp() {
                                             </button>
                                         )}
                                     </div>
+
                                     {/* Edit Details Escape Hatch */}
-                                    <div>
+                                    {/* <div>
                                         <button
                                             type="button"
                                             onClick={() => {
@@ -340,7 +292,8 @@ export default function SignUp() {
                                         >
                                             Mistyped your email or details? Edit form
                                         </button>
-                                    </div>
+                                    </div> */}
+
                                 </div>
                             </div>
                         ) : (
