@@ -4,17 +4,22 @@ import FilterGroup from "./FilterGroup";
 import formatNaira from "../../utils/formatNaira";
 import toTitleCase from "../../utils/textFormatter";
 
+// ============================================================================
+// SECTION 1: Sidebar Component & On-Demand Drawer Props
+// ============================================================================
+// What this does: Renders the catalog filter drawer only when explicitly opened.
+// In simple English: Keeps the filter panel tucked away in a closed drawer on
+// every screen size until the user clicks the Filters button to open it.
 export default function Sidebar({
   catalogData,
   maxPrice,
   setMaxPrice,
-
   selectedCategory,
   //   setSelectedCategory,
   selectedQualityCategory,
   //   setSelectedQualityCategory,
-  isMobileOpen = true,
-  //   onCloseMobile,
+  isMobileOpen = false, // Default to false so the drawer never auto-opens on any width
+  onCloseMobile,
   selectedRating,
 }) {
   const isMaterialCatalog = Boolean(catalogData?.all_material_categories);
@@ -37,165 +42,211 @@ export default function Sidebar({
 
   const textColorClass = "text-white/70 hover:text-[#FFB400]";
 
-  return (
-    <>
-      <aside className="hidden w-64 mt-8 shrink-0 lg:block">
-        <div className="rounded-2xl border p-6 transition-all duration-300 border-white/10 bg-[#151515]">
-          {/* Main Categories */}
-          <FilterGroup title={categoryGroupTitle}>
-            <ul className="space-y-2.5 font-sans text-sm">
-              <li>
-                <button
-                  type="button"
-                  className={`transition-colors duration-150 ${
-                    selectedCategory === "all"
-                      ? "font-semibold text-[#FFB400]"
-                      : textColorClass
-                  }`}
-                >
-                  All Categories
-                </button>
-              </li>
+  // ============================================================================
+  // SECTION 2: Shared Filter Controls Renderer
+  // ============================================================================
+  // What this does: Builds the 4 filter groups once for both desktop and mobile views.
+  // In simple English: One shared checklist used both in the permanent desktop side
+  // panel and inside the pop-out mobile drawer so nothing is duplicated.
+  const renderFilterGroups = (closeOnSelect = false) => {
+    const closeIfMobile = () => {
+      if (closeOnSelect) onCloseMobile?.();
+    };
 
-              {categories.map((cat) => {
-                const catName = cat?.name;
-                const displayName = cat?.name_display;
+    return (
+      <>
+        {/* Main Categories */}
+        <FilterGroup title={categoryGroupTitle}>
+          <ul className="space-y-2.5 font-sans text-sm">
+            <li>
+              <button
+                type="button"
+                onClick={() => {
+                  //   setSelectedCategory("all");
+                  closeIfMobile();
+                }}
+                className={`transition-colors duration-150 ${
+                  selectedCategory === "all"
+                    ? "font-semibold text-[#FFB400]"
+                    : textColorClass
+                }`}
+              >
+                All Categories
+              </button>
+            </li>
 
-                const safeSelected = String(
-                  selectedCategory || "",
-                ).toLowerCase();
+            {categories.map((cat) => {
+              const catName = cat?.name;
+              const displayName = cat?.name_display;
 
-                const isSelected =
-                  Boolean(safeSelected) &&
-                  safeSelected === String(displayName?.toLowerCase());
+              const safeSelected = String(
+                selectedCategory || "",
+              ).toLowerCase();
 
-                return (
-                  <li key={cat?.id || catName}>
-                    <button
-                      type="button"
-                      //   onClick={() => setSelectedCategory(displayName)}
-                      className={`transition-colors duration-150 ${
-                        isSelected
-                          ? "font-semibold text-[#FFB400]"
-                          : textColorClass
-                      }`}
-                    >
-                      {displayName}
-                    </button>
-                  </li>
-                );
-              })}
-            </ul>
-          </FilterGroup>
+              const safeCatName = String(displayName || "").toLowerCase();
 
-          {/* Quality Categories */}
-          {QUALITY_CATEGORIES.length > 0 && (
-            <FilterGroup title="Quality Categories">
-              <ul className="space-y-2.5 font-sans text-sm">
-                <li>
+              const isSelected =
+                Boolean(safeSelected) && safeSelected === safeCatName;
+
+              return (
+                <li key={cat?.id || catName}>
                   <button
                     type="button"
-                    // onClick={() => setSelectedQualityCategory("all")}
+                    onClick={() => {
+                      //   setSelectedCategory(displayName);
+                      closeIfMobile();
+                    }}
                     className={`transition-colors duration-150 ${
-                      selectedQualityCategory === "all"
+                      isSelected
                         ? "font-semibold text-[#FFB400]"
                         : textColorClass
                     }`}
                   >
-                    All Quality Categories
+                    {displayName || catName}
                   </button>
                 </li>
+              );
+            })}
+          </ul>
+        </FilterGroup>
 
-                {QUALITY_CATEGORIES.map((qualityName) => (
-                  <li key={qualityName}>
-                    <button
-                      type="button"
-                      //   onClick={() => setSelectedQualityCategory(qualityName)}
-                      className={`transition-colors duration-150 ${
-                        selectedQualityCategory.toLowerCase() ===
-                        qualityName.toLowerCase()
-                          ? "font-semibold text-[#FFB400]"
-                          : textColorClass
-                      }`}
-                    >
-                      {toTitleCase(qualityName)}
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            </FilterGroup>
-          )}
-
-          {/* Product Ratings Filter */}
-          <FilterGroup title="Product Rating">
+        {/* Quality Categories */}
+        {QUALITY_CATEGORIES.length > 0 && (
+          <FilterGroup title="Quality Categories">
             <ul className="space-y-2.5 font-sans text-sm">
               <li>
                 <button
                   type="button"
-                  //   onClick={() => setSelectedRating("all")}
+                  onClick={() => {
+                    // setSelectedQualityCategory("all");
+                    closeIfMobile();
+                  }}
                   className={`transition-colors duration-150 ${
-                    selectedRating === "all"
+                    selectedQualityCategory === "all"
                       ? "font-semibold text-[#FFB400]"
                       : textColorClass
                   }`}
                 >
-                  All Ratings
+                  All Quality Categories
                 </button>
               </li>
 
-              {RATINGS.map((stars) => (
-                <li key={stars}>
+              {QUALITY_CATEGORIES.map((qualityName) => (
+                <li key={qualityName}>
                   <button
                     type="button"
-                    // onClick={() => setSelectedRating(stars)}
-                    className={`flex items-center gap-1.5 transition-colors duration-150 ${
-                      String(selectedRating) === String(stars)
+                    onClick={() => {
+                      //   setSelectedQualityCategory(qualityName);
+                      closeIfMobile();
+                    }}
+                    className={`transition-colors duration-150 ${
+                      String(selectedQualityCategory || "").toLowerCase() ===
+                      qualityName.toLowerCase()
                         ? "font-semibold text-[#FFB400]"
                         : textColorClass
                     }`}
                   >
-                    <div className="flex items-center gap-0.5">
-                      {Array.from({ length: 5 }).map((_, i) => (
-                        <Star
-                          key={i}
-                          size={12}
-                          className={
-                            i < stars
-                              ? "fill-[#FFB400] text-[#FFB400]"
-                              : "fill-transparent text-white/20"
-                          }
-                        />
-                      ))}
-                    </div>
-                    <span className="text-xs">
-                      {stars}.0 {stars === 5 ? "" : "& Up"}
-                    </span>
+                    {toTitleCase(qualityName)}
                   </button>
                 </li>
               ))}
             </ul>
           </FilterGroup>
+        )}
 
-          {/* Price Range Slider */}
-          <FilterGroup title="Price Range">
-            <input
-              type="range"
-              min="10000"
-              max="200000"
-              step="5000"
-              value={localPrice}
-              onChange={(e) => setLocalPrice(Number(e.target.value))}
-              onMouseUp={() => setMaxPrice(localPrice)}
-              onTouchEnd={() => setMaxPrice(localPrice)}
-              className="w-full accent-[#FFB400]"
-            />
-            <div className="mt-2 flex justify-between font-sans text-xs  text-white/60">
-              <span>₦10,000</span>
-              <span className="font-semibold text-[#FFB400]">
-                Max: {formatNaira(localPrice)}
-              </span>
-            </div>
-          </FilterGroup>
+        {/* Product Ratings Filter */}
+        <FilterGroup title="Product Rating">
+          <ul className="space-y-2.5 font-sans text-sm">
+            <li>
+              <button
+                type="button"
+                onClick={() => {
+                  //   setSelectedRating("all");
+                  closeIfMobile();
+                }}
+                className={`transition-colors duration-150 ${
+                  selectedRating === "all"
+                    ? "font-semibold text-[#FFB400]"
+                    : textColorClass
+                }`}
+              >
+                All Ratings
+              </button>
+            </li>
+
+            {RATINGS.map((stars) => (
+              <li key={stars}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    // setSelectedRating(stars);
+                    closeIfMobile();
+                  }}
+                  className={`flex items-center gap-1.5 transition-colors duration-150 ${
+                    String(selectedRating) === String(stars)
+                      ? "font-semibold text-[#FFB400]"
+                      : textColorClass
+                  }`}
+                >
+                  <div className="flex items-center gap-0.5">
+                    {Array.from({ length: 5 }).map((_, i) => (
+                      <Star
+                        key={i}
+                        size={12}
+                        className={
+                          i < stars
+                            ? "fill-[#FFB400] text-[#FFB400]"
+                            : "fill-transparent text-white/20"
+                        }
+                      />
+                    ))}
+                  </div>
+                  <span className="text-xs">
+                    {stars}.0 {stars === 5 ? "" : "& Up"}
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </FilterGroup>
+
+        {/* Price Range Slider */}
+        <FilterGroup title="Price Range">
+          <input
+            type="range"
+            min="10000"
+            max="200000"
+            step="5000"
+            value={localPrice}
+            onChange={(e) => setLocalPrice(Number(e.target.value))}
+            onMouseUp={() => setMaxPrice?.(localPrice)}
+            onTouchEnd={() => setMaxPrice?.(localPrice)}
+            className="w-full accent-[#FFB400]"
+          />
+          <div className="mt-2 flex justify-between font-sans text-xs text-white/60">
+            <span>₦10,000</span>
+            <span className="font-semibold text-[#FFB400]">
+              Max: {formatNaira(localPrice)}
+            </span>
+          </div>
+        </FilterGroup>
+      </>
+    );
+  };
+
+  // ============================================================================
+  // SECTION 3: Desktop Side Panel & Mobile-Only On-Demand Drawer
+  // ============================================================================
+  // What this does: Shows the inline sidebar on desktop (lg:block) and keeps the
+  // mobile drawer closed (isMobileOpen = false) until triggered below lg.
+  // In simple English: Desktop gets the normal side shelf; mobile hides the shelf
+  // completely and only slides it out when the user taps the Filters button.
+  return (
+    <>
+      {/* Desktop Inline Sidebar (>= 1024px) */}
+      <aside className="hidden w-64 mt-8 shrink-0 lg:block">
+        <div className="rounded-2xl border p-6 transition-all duration-300 border-white/10 bg-[#151515]">
+          {renderFilterGroups(false)}
         </div>
 
         {/* Tailoring Card */}
@@ -223,12 +274,12 @@ export default function Sidebar({
         </div>
       </aside>
 
-      {/* Mobile Drawer */}
+      {/* Mobile Drawer (< 1024px, hidden until Filters button is clicked) */}
       {isMobileOpen && (
         <div className="fixed inset-0 z-50 flex lg:hidden">
           <div
             className="fixed inset-0 bg-black/75 backdrop-blur-sm"
-            // onClick={onCloseMobile}
+            onClick={onCloseMobile}
           />
 
           <div className="relative z-10 ml-auto flex h-full w-full max-w-xs flex-col p-6 shadow-2xl overflow-y-auto bg-[#151515] text-white">
@@ -238,147 +289,19 @@ export default function Sidebar({
               </h2>
               <button
                 type="button"
-                // onClick={onCloseMobile}
+                onClick={onCloseMobile}
+                aria-label="Close filters"
                 className="rounded-md p-1 opacity-70 hover:opacity-100"
               >
                 <X size={20} />
               </button>
             </div>
 
-            {/* Product / Material Categories */}
-            <FilterGroup title={categoryGroupTitle}>
-              <ul className="space-y-2.5 font-sans text-sm">
-                <li>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      //   setSelectedCategory("all");
-                      //   onCloseMobile && onCloseMobile();
-                    }}
-                    className={`transition-colors ${
-                      selectedCategory === "all"
-                        ? "font-semibold text-[#FFB400]"
-                        : textColorClass
-                    }`}
-                  >
-                    All Categories
-                  </button>
-                </li>
-
-                {categories.map((cat) => {
-                  const catName = cat?.name;
-                  const displayName = cat?.name_display;
-
-                  const safeSelected = String(
-                    selectedCategory || "",
-                  ).toLowerCase();
-
-                  const safeCatName = String(displayName || "").toLowerCase();
-
-                  const isSelected =
-                    Boolean(safeSelected) && safeSelected === safeCatName;
-
-                  return (
-                    <li key={cat?.id || catName}>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          //   setSelectedCategory(displayName);
-                          //   onCloseMobile && onCloseMobile();
-                        }}
-                        className={`transition-colors ${
-                          isSelected
-                            ? "font-semibold text-[#FFB400]"
-                            : textColorClass
-                        }`}
-                      >
-                        {displayName || catName || "hello"}
-                      </button>
-                    </li>
-                  );
-                })}
-              </ul>
-            </FilterGroup>
-
-            {/* Product Ratings Filter */}
-            <FilterGroup title="Product Rating">
-              <ul className="space-y-2.5 font-sans text-sm">
-                <li>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      //   setSelectedRating("all");
-                      //   onCloseMobile && onCloseMobile();
-                    }}
-                    className={`transition-colors ${
-                      selectedRating === "all"
-                        ? "font-semibold text-[#FFB400]"
-                        : textColorClass
-                    }`}
-                  >
-                    All Ratings
-                  </button>
-                </li>
-                {RATINGS.map((stars) => (
-                  <li key={stars}>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        // setSelectedRating(stars);
-                        // onCloseMobile && onCloseMobile();
-                      }}
-                      className={`flex items-center gap-1.5 transition-colors ${
-                        String(selectedRating) === String(stars)
-                          ? "font-semibold text-[#FFB400]"
-                          : textColorClass
-                      }`}
-                    >
-                      <div className="flex items-center gap-0.5">
-                        {Array.from({ length: 5 }).map((_, i) => (
-                          <Star
-                            key={i}
-                            size={12}
-                            className={
-                              i < stars
-                                ? "fill-[#FFB400] text-[#FFB400]"
-                                : "fill-transparent text-white/20"
-                            }
-                          />
-                        ))}
-                      </div>
-                      <span className="text-xs">
-                        {stars}.0 {stars === 5 ? "" : "& Up"}
-                      </span>
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            </FilterGroup>
-
-            {/* Price Slider */}
-            <FilterGroup title="Price Range">
-              <input
-                type="range"
-                min="10000"
-                max="200000"
-                step="5000"
-                value={localPrice}
-                onChange={(e) => setLocalPrice(Number(e.target.value))}
-                onMouseUp={() => setMaxPrice(localPrice)}
-                onTouchEnd={() => setMaxPrice(localPrice)}
-                className="w-full accent-[#FFB400]"
-              />
-              <div className="mt-2 flex justify-between font-sans text-xs text-white/60">
-                <span>₦10,000</span>
-                <span className="font-semibold text-[#FFB400]">
-                  Max: {formatNaira(localPrice)}
-                </span>
-              </div>
-            </FilterGroup>
+            {renderFilterGroups(true)}
 
             <button
               type="button"
-              //   onClick={onCloseMobile}
+              onClick={onCloseMobile}
               className="mt-6 w-full rounded-md bg-[#FFB400] py-2.5 font-sans text-sm font-semibold text-[#0F0F0F]"
             >
               Done

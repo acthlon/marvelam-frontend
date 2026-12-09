@@ -9,11 +9,17 @@ import {
 import { ItemCard } from "../common/ItemCard";
 import { useState } from "react";
 
+// ============================================================================
+// SECTION 1: Catalog Toolbar & Product Grid
+// ============================================================================
+// What this does: Displays the product count, Filters trigger, search/sort bar, and grid.
+// In simple English: Holds the control bar above the items, including the Filters button
+// that tells the parent page to slide open the Filter Products drawer.
 export default function ToolbarAndGrid({
   catalogData,
   currentPage,
   loading = false,
-  // onOpenMobileFilters,
+  onOpenMobileFilters,
 }) {
   const [view, setView] = useState("grid");
 
@@ -35,10 +41,10 @@ export default function ToolbarAndGrid({
 
         {/* Search Input & Sort Dropdown */}
         <div className="flex flex-wrap items-center gap-3">
-          {/* Mobile Filter Trigger Button */}
+          {/* Mobile Filter Trigger Button (shown below lg where desktop sidebar hides) */}
           <button
             type="button"
-            // onClick={onOpenMobileFilters}
+            onClick={onOpenMobileFilters}
             className="flex items-center gap-1.5 rounded-md border px-3 py-1.5 font-sans text-sm hover:border-[#FFB400] lg:hidden border-white/15 bg-[#1A1A1A] text-white"
           >
             <SlidersHorizontal size={14} className="text-[#FFB400]" />
