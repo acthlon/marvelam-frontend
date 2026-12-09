@@ -11,7 +11,7 @@ import AppLayout from "./components/layout/AppLayout";
 import AboutPage from "./pages/about-page/About";
 import ReadyMadeCatalogDetailsPage from "./pages/ready-made-catalog-page/ReadyMadeCatalogDetailsPage";
 import OrderHistory from "./pages/order/OrderHistory";
-import { SignUp, Login, ForgotPassword, PasswordReset } from "./pages/auth";
+import { SignUp, Login, ForgotPassword, PasswordReset, VerifyEmail } from "./pages/auth";
 import ScrollToTop from "./components/common/ScrollToTop";
 import CheckOutPage from "./pages/checkout/CheckOutPage";
 import AccountProfilePage from "./pages/account/AcccountProfilePage"
@@ -31,6 +31,7 @@ function App() {
         <Route path="/forgot-password" element={<ForgotPassword />} />
         <Route path="/password-reset" element={<PasswordReset />} />
         <Route path="/password-reset/:userId/:token" element={<PasswordReset />} />
+        <Route path="/verify-email" element={<VerifyEmail />} />
 
 
 
