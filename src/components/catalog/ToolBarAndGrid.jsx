@@ -34,6 +34,7 @@ export default function ToolbarAndGrid({
 
   const itemLists = catalogData?.results || [];
   const totalCount = catalogData?.count || 0;
+  const itemLabel = catalogData?.all_material_categories ? "fabrics" : "products";
   const pageSize = 12;
   const totalPages = Math.ceil(totalCount / pageSize) || 1;
 
@@ -45,7 +46,7 @@ export default function ToolbarAndGrid({
       {/* Top Header */}
       <div className="flex flex-col gap-4 border-b pb-4 sm:flex-row sm:items-center sm:justify-between border-white/10">
         <p className="font-sans text-sm text-white/55">
-          Showing {startItem} – {endItem} of {totalCount} products
+          Showing {startItem} – {endItem} of {totalCount} {itemLabel}
         </p>
 
         {/* Search Input & Sort Dropdown */}
@@ -149,7 +150,7 @@ export default function ToolbarAndGrid({
       {/* Product Grid / Loading / Error / Empty State */}
       {loading ? (
         <div className="mt-12 text-center text-white/60">
-          Loading products...
+          Loading {itemLabel}...
         </div>
       ) : error ? (
         <div className="mt-12 py-12 text-center">
@@ -157,7 +158,7 @@ export default function ToolbarAndGrid({
         </div>
       ) : itemLists.length === 0 ? (
         <div className="mt-12 py-12 text-center">
-          <p className="text-lg font-medium text-white/80">No products found</p>
+          <p className="text-lg font-medium text-white/80">No {itemLabel} found</p>
           <p className="mt-1 text-sm text-white/50">
             Try adjusting your search or filters.
           </p>

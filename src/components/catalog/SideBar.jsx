@@ -3,21 +3,10 @@ import { useState } from "react";
 import FilterGroup from "./FilterGroup";
 import formatNaira from "../../utils/formatNaira";
 import toTitleCase from "../../utils/textFormatter";
+import { getCategoryCode } from "../../hooks/useCatalogPage";
 
-// Helper: extracts the backend category code from cat.link (normalizing `?categories=` or `?category=`)
-const getCategoryCode = (cat) => {
-  if (cat?.link) {
-    try {
-      const url = new URL(cat.link);
-      const param =
-        url.searchParams.get("category") || url.searchParams.get("categories");
-      if (param) return param;
-    } catch {
-      // Fall back to cat.name if cat.link is relative or malformed
-    }
-  }
-  return cat?.name || "";
-};
+const QUALITY_CATEGORIES = ["LUXURY", "PREMIUM", "REGULAR"];
+const RATINGS = [5, 4, 3, 2, 1];
 
 // ============================================================================
 // SECTION 1: Sidebar Component & On-Demand Drawer Props
@@ -46,8 +35,6 @@ export default function Sidebar({
   const categoryGroupTitle = isMaterialCatalog
     ? "Fabric Categories"
     : "Product Categories";
-  const QUALITY_CATEGORIES = ["LUXURY", "PREMIUM", "REGULAR"];
-  const RATINGS = [5, 4, 3, 2, 1];
 
   // Track active slider drag locally; fall back to prop maxPrice when not dragging
   const [dragPrice, setDragPrice] = useState(null);
