@@ -1,4 +1,5 @@
 import { ChevronRight } from "lucide-react";
+import { Link } from "react-router";
 
 export default function PageHero({
   title = "Ready-Made Collection",
@@ -15,9 +16,9 @@ export default function PageHero({
       >
         <ol className="flex items-center gap-2">
           <li>
-            <a href="#" className="hover:text-[#FFB400]">
+            <Link to="/" className="hover:text-[#FFB400]">
               Home
-            </a>
+            </Link>
           </li>
           <li aria-hidden="true">
             <ChevronRight size={12} />

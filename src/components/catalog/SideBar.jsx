@@ -1,26 +1,42 @@
 import { X, Star } from "lucide-react";
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import FilterGroup from "./FilterGroup";
 import formatNaira from "../../utils/formatNaira";
 import toTitleCase from "../../utils/textFormatter";
 
+// Helper: extracts the backend category code from cat.link (normalizing `?categories=` or `?category=`)
+const getCategoryCode = (cat) => {
+  if (cat?.link) {
+    try {
+      const url = new URL(cat.link);
+      const param =
+        url.searchParams.get("category") || url.searchParams.get("categories");
+      if (param) return param;
+    } catch {
+      // Fall back to cat.name if cat.link is relative or malformed
+    }
+  }
+  return cat?.name || "";
+};
+
 // ============================================================================
 // SECTION 1: Sidebar Component & On-Demand Drawer Props
 // ============================================================================
-// What this does: Renders the catalog filter drawer only when explicitly opened.
-// In simple English: Keeps the filter panel tucked away in a closed drawer on
-// every screen size until the user clicks the Filters button to open it.
+// What this does: Renders the catalog filter sidebar (desktop) and drawer (mobile).
+// In simple English: Lets the user pick category, quality, rating, and max price
+// and notifies the parent page so the backend returns matching items.
 export default function Sidebar({
   catalogData,
-  maxPrice,
+  maxPrice = 500000,
   setMaxPrice,
-  selectedCategory,
-  //   setSelectedCategory,
-  selectedQualityCategory,
-  //   setSelectedQualityCategory,
-  isMobileOpen = false, // Default to false so the drawer never auto-opens on any width
+  selectedCategory = "all",
+  setSelectedCategory,
+  selectedQualityCategory = "all",
+  setSelectedQualityCategory,
+  isMobileOpen = false,
   onCloseMobile,
-  selectedRating,
+  selectedRating = "all",
+  setSelectedRating,
 }) {
   const isMaterialCatalog = Boolean(catalogData?.all_material_categories);
   const categories = catalogData?.all_product_categories
@@ -33,12 +49,16 @@ export default function Sidebar({
   const QUALITY_CATEGORIES = ["LUXURY", "PREMIUM", "REGULAR"];
   const RATINGS = [5, 4, 3, 2, 1];
 
-  // Local state for smooth slider dragging
-  const [localPrice, setLocalPrice] = useState(maxPrice);
+  // Track active slider drag locally; fall back to prop maxPrice when not dragging
+  const [dragPrice, setDragPrice] = useState(null);
+  const displayPrice = dragPrice ?? maxPrice;
 
-  useEffect(() => {
-    setLocalPrice(maxPrice);
-  }, [maxPrice]);
+  const commitPrice = () => {
+    if (dragPrice !== null) {
+      setMaxPrice?.(dragPrice);
+      setDragPrice(null);
+    }
+  };
 
   const textColorClass = "text-white/70 hover:text-[#FFB400]";
 
@@ -62,10 +82,10 @@ export default function Sidebar({
               <button
                 type="button"
                 onClick={() => {
-                  //   setSelectedCategory("all");
+                  setSelectedCategory?.("all");
                   closeIfMobile();
                 }}
-                className={`transition-colors duration-150 ${
+                className={`text-left transition-colors duration-150 ${
                   selectedCategory === "all"
                     ? "font-semibold text-[#FFB400]"
                     : textColorClass
@@ -76,33 +96,32 @@ export default function Sidebar({
             </li>
 
             {categories.map((cat) => {
-              const catName = cat?.name;
-              const displayName = cat?.name_display;
+              const catCode = getCategoryCode(cat);
+              const displayName = cat?.name_display || cat?.name;
 
               const safeSelected = String(
                 selectedCategory || "",
               ).toLowerCase();
 
-              const safeCatName = String(displayName || "").toLowerCase();
-
               const isSelected =
-                Boolean(safeSelected) && safeSelected === safeCatName;
+                Boolean(safeSelected) &&
+                safeSelected === String(catCode).toLowerCase();
 
               return (
-                <li key={cat?.id || catName}>
+                <li key={cat?.id || catCode}>
                   <button
                     type="button"
                     onClick={() => {
-                      //   setSelectedCategory(displayName);
+                      setSelectedCategory?.(catCode);
                       closeIfMobile();
                     }}
-                    className={`transition-colors duration-150 ${
+                    className={`text-left transition-colors duration-150 ${
                       isSelected
                         ? "font-semibold text-[#FFB400]"
                         : textColorClass
                     }`}
                   >
-                    {displayName || catName}
+                    {displayName}
                   </button>
                 </li>
               );
@@ -111,48 +130,46 @@ export default function Sidebar({
         </FilterGroup>
 
         {/* Quality Categories */}
-        {QUALITY_CATEGORIES.length > 0 && (
-          <FilterGroup title="Quality Categories">
-            <ul className="space-y-2.5 font-sans text-sm">
-              <li>
+        <FilterGroup title="Quality Categories">
+          <ul className="space-y-2.5 font-sans text-sm">
+            <li>
+              <button
+                type="button"
+                onClick={() => {
+                  setSelectedQualityCategory?.("all");
+                  closeIfMobile();
+                }}
+                className={`text-left transition-colors duration-150 ${
+                  selectedQualityCategory === "all"
+                    ? "font-semibold text-[#FFB400]"
+                    : textColorClass
+                }`}
+              >
+                All Quality Categories
+              </button>
+            </li>
+
+            {QUALITY_CATEGORIES.map((qualityName) => (
+              <li key={qualityName}>
                 <button
                   type="button"
                   onClick={() => {
-                    // setSelectedQualityCategory("all");
+                    setSelectedQualityCategory?.(qualityName);
                     closeIfMobile();
                   }}
-                  className={`transition-colors duration-150 ${
-                    selectedQualityCategory === "all"
+                  className={`text-left transition-colors duration-150 ${
+                    String(selectedQualityCategory || "").toLowerCase() ===
+                    qualityName.toLowerCase()
                       ? "font-semibold text-[#FFB400]"
                       : textColorClass
                   }`}
                 >
-                  All Quality Categories
+                  {toTitleCase(qualityName)}
                 </button>
               </li>
-
-              {QUALITY_CATEGORIES.map((qualityName) => (
-                <li key={qualityName}>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      //   setSelectedQualityCategory(qualityName);
-                      closeIfMobile();
-                    }}
-                    className={`transition-colors duration-150 ${
-                      String(selectedQualityCategory || "").toLowerCase() ===
-                      qualityName.toLowerCase()
-                        ? "font-semibold text-[#FFB400]"
-                        : textColorClass
-                    }`}
-                  >
-                    {toTitleCase(qualityName)}
-                  </button>
-                </li>
-              ))}
-            </ul>
-          </FilterGroup>
-        )}
+            ))}
+          </ul>
+        </FilterGroup>
 
         {/* Product Ratings Filter */}
         <FilterGroup title="Product Rating">
@@ -161,10 +178,10 @@ export default function Sidebar({
               <button
                 type="button"
                 onClick={() => {
-                  //   setSelectedRating("all");
+                  setSelectedRating?.("all");
                   closeIfMobile();
                 }}
-                className={`transition-colors duration-150 ${
+                className={`text-left transition-colors duration-150 ${
                   selectedRating === "all"
                     ? "font-semibold text-[#FFB400]"
                     : textColorClass
@@ -179,7 +196,7 @@ export default function Sidebar({
                 <button
                   type="button"
                   onClick={() => {
-                    // setSelectedRating(stars);
+                    setSelectedRating?.(stars);
                     closeIfMobile();
                   }}
                   className={`flex items-center gap-1.5 transition-colors duration-150 ${
@@ -215,18 +232,19 @@ export default function Sidebar({
           <input
             type="range"
             min="10000"
-            max="200000"
+            max="500000"
             step="5000"
-            value={localPrice}
-            onChange={(e) => setLocalPrice(Number(e.target.value))}
-            onMouseUp={() => setMaxPrice?.(localPrice)}
-            onTouchEnd={() => setMaxPrice?.(localPrice)}
+            value={displayPrice}
+            onChange={(e) => setDragPrice(Number(e.target.value))}
+            onMouseUp={commitPrice}
+            onTouchEnd={commitPrice}
+            onKeyUp={commitPrice}
             className="w-full accent-[#FFB400]"
           />
           <div className="mt-2 flex justify-between font-sans text-xs text-white/60">
             <span>₦10,000</span>
             <span className="font-semibold text-[#FFB400]">
-              Max: {formatNaira(localPrice)}
+              Max: {displayPrice >= 500000 ? "₦500,000+" : formatNaira(displayPrice)}
             </span>
           </div>
         </FilterGroup>
