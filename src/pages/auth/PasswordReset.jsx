@@ -86,7 +86,7 @@ export default function PasswordReset() {
 
       // 4. Automatically redirect to home page after brief confirmation
       setTimeout(() => {
-        navigate("/");
+        navigate("/login");
       }, 1500);
     } catch (error) {
       console.error("Password update failed:", error);
