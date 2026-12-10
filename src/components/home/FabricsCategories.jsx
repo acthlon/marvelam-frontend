@@ -1,10 +1,11 @@
 import { useRef } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import { Link } from "react-router";
+import { Link, useNavigate } from "react-router";
+import { resolveCategoryRoute } from "../../utils/routeMapper";
 
-
-export function FabricCategories({ fabricCategories }) {
+export function FabricCategories({ fabricCategories = [] }) {
   const scrollRef = useRef(null);
+  const navigate = useNavigate();
 
   const handleScroll = (direction) => {
     if (scrollRef.current) {
@@ -29,7 +30,8 @@ export function FabricCategories({ fabricCategories }) {
           </p>
           <button
             type="button"
-            className="mt-2 flex w-fit items-center gap-2 rounded-xl bg-[#FFB400] px-5 py-3 font-sans text-xs font-semibold text-[#0F0F0F] transition-transform duration-200 hover:scale-105 shadow-md"
+            onClick={() => navigate("/fabrics")}
+            className="mt-2 flex w-fit cursor-pointer items-center gap-2 rounded-xl bg-[#FFB400] px-5 py-3 font-sans text-xs font-semibold text-[#0F0F0F] transition-transform duration-200 hover:scale-105 shadow-md"
           >
             Explore Fabrics <ChevronRight size={14} />
           </button>
@@ -56,8 +58,8 @@ export function FabricCategories({ fabricCategories }) {
 
               return (
                 <Link
-                  key={name}
-                  to={cat.link}
+                  key={cat.id || name}
+                  to={resolveCategoryRoute(cat, "/fabrics")}
                   className="group/item flex w-36 shrink-0 flex-col sm:w-44"
                 >
                   <div className="relative aspect-square overflow-hidden rounded-2xl bg-[#1A1A1A] shadow-sm">

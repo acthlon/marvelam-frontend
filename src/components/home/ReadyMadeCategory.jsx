@@ -1,8 +1,9 @@
 import { Link } from "react-router";
 import { useRef } from "react";
 import { ChevronRight, ChevronLeft } from "lucide-react";
+import { resolveCategoryRoute } from "../../utils/routeMapper";
 
-export function ReadyMadeCategory({ productCategories }) {
+export function ReadyMadeCategory({ productCategories = [] }) {
   const scrollRef = useRef(null);
 
 
@@ -19,6 +20,12 @@ export function ReadyMadeCategory({ productCategories }) {
         <h2 className="flex items-center gap-2 font-sans text-xs font-semibold uppercase tracking-[0.2em] text-[#FFB400]">
           <span className="h-4 w-1 bg-[#FFB400]" />Ready-Made Dresses
         </h2>
+        <Link
+          to="/ready-made"
+          className="flex items-center gap-1 font-sans text-xs font-semibold text-white/60 transition-colors hover:text-[#FFB400]"
+        >
+          View All Ready-Made <ChevronRight size={13} />
+        </Link>
       </div>
 
       <div className="relative mt-5 group">
@@ -43,8 +50,8 @@ export function ReadyMadeCategory({ productCategories }) {
 
             return (
               <Link
-                key={name}
-                to={cat.link}
+                key={cat.id || name}
+                to={resolveCategoryRoute(cat, "/ready-made")}
                 className="group/item flex w-36 shrink-0 flex-col sm:w-44"
               >
                 <div className="relative aspect-square overflow-hidden rounded-2xl bg-[#1A1A1A] shadow-sm">

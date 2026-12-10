@@ -31,6 +31,7 @@ export const ENDPOINTS = {
     PRODUCT_DETAIL_URL: (slug, id) => `api/v1/products/${slug}/${id}/`,
     MATERIALS: "api/v1/materials/",
     FABRICS_DETAIL_URL: (slug, id) => `api/v1/materials/${slug}/${id}/`,
+    NEW_ARRIVALS: "api/v1/new-arrivals/",
     CART: "api/v1/cart/",
     CART_ADD: "api/v1/cart/add/",
     CART_MANAGE: (itemId) => `api/v1/cart/${itemId}/manage/`,

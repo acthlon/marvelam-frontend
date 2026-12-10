@@ -1,59 +1,63 @@
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router";
 import { ChevronLeft, ChevronRight } from "lucide-react";
+import { resolveSpaRoute } from "../../utils/routeMapper";
 
 
 const FALLBACK_IMAGE =
   "https://images.unsplash.com/photo-1490481651871-ab68de25d43d?w=1200&q=80";
 
-export function Banner({ banners }) {
+export function Banner({ banners = [] }) {
   const navigate = useNavigate();
   const [currentSlide, setCurrentSlide] = useState(0);
   const [isPaused, setIsPaused] = useState(false);
 
-  
-if (!banners || banners.length === 0) {
-  return null;
-}
+  const bannerCount = banners?.length || 0;
 
-  // 2. Auto-advance every 5 seconds (pauses when user hovers)
+  // Auto-advance every 5 seconds (pauses when user hovers)
   useEffect(() => {
-    if (isPaused || banners.length <= 1) return;
+    if (isPaused || bannerCount <= 1) return;
 
     const timer = setInterval(() => {
-      setCurrentSlide((prev) => (prev + 1) % banners.length);
+      setCurrentSlide((prev) => (prev + 1) % bannerCount);
     }, 5000);
 
     return () => clearInterval(timer);
-  }, [isPaused, banners.length]);
+  }, [isPaused, bannerCount]);
+
+  if (bannerCount === 0) {
+    return null;
+  }
+
+  const safeSlide = currentSlide % bannerCount;
 
   const handleNext = () => {
-    setCurrentSlide((prev) => (prev + 1) % banners.length);
+    setCurrentSlide((prev) => (prev + 1) % bannerCount);
   };
 
   const handlePrev = () => {
-    setCurrentSlide(
-      (prev) => (prev - 1 + banners.length) % banners.length,
-    );
+    setCurrentSlide((prev) => (prev - 1 + bannerCount) % bannerCount);
   };
 
-  // Helper to handle both internal paths ("/products") and full URLs ("https://...")
+  // ============================================================================
+  // SECTION 1: Banner CTA Navigation
+  // ============================================================================
+  // What this does: Maps backend CTA URLs to React Router routes before navigating.
+  // In simple English: Translates backend API addresses into internal storefront
+  // pages so clicking a banner button stays inside the app without hitting 404.
   const handleNavigation = (path) => {
-    if (!path) return;
-    if (path.startsWith("http://") || path.startsWith("https://")) {
-      try {
-        const url = new URL(path);
-        // Extract the frontend path e.g. /products?sale=true
-        navigate(url.pathname + url.search);
-      } catch {
-        window.location.href = path;
-      }
-    } else {
-      navigate(path);
+    const target = resolveSpaRoute(path);
+    if (!target) return;
+
+    if (target.startsWith("http://") || target.startsWith("https://")) {
+      window.location.href = target;
+      return;
     }
+
+    navigate(target);
   };
 
-  const currentBanner = banners[currentSlide] || banners[0];
+  const currentBanner = banners[safeSlide] || banners[0];
 
   return (
     <section className="mx-auto max-w-7xl px-4 sm:px-8 py-4 sm:py-6">
@@ -67,7 +71,7 @@ if (!banners || banners.length === 0) {
           <div
             key={b.id || idx}
             className={`absolute inset-0 transition-opacity duration-700 ease-in-out ${
-              idx === currentSlide ? "opacity-100 z-0" : "opacity-0 -z-10"
+              idx === safeSlide ? "opacity-100 z-0" : "opacity-0 -z-10"
             }`}
           >
             <img
@@ -169,7 +173,7 @@ if (!banners || banners.length === 0) {
                 onClick={() => setCurrentSlide(idx)}
                 aria-label={`Go to slide ${idx + 1}`}
                 className={`h-1.5 sm:h-2 rounded-full transition-all duration-300 ${
-                  idx === currentSlide
+                  idx === safeSlide
                     ? "w-5 sm:w-6 bg-[#FFB400]"
                     : "w-1.5 sm:w-2 bg-white/40 hover:bg-white/70"
                 }`}
