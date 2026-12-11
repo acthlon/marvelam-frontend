@@ -1,22 +1,32 @@
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import formatNaira from "../../utils/formatNaira";
 import { RatingStars } from "../../utils/RatingStar";
 import { Heart, Eye } from "lucide-react";
 import { useNavigate } from "react-router";
 
-export function ItemCard({ item, view }) {
+const TYPE_BADGE_MAP = Object.freeze({
+  products: {
+    label: "Ready-Made",
+    className: "bg-purple-600/90 text-white",
+  },
+  materials: {
+    label: "Fabric",
+    className: "bg-[#FFB400] text-[#0F0F0F]",
+  },
+});
+
+export function ItemCard({ item, view, showTypeBadge = false }) {
   const originalPrice = Number(item.price);
   const discountedPrice = Number(item.discounted_price);
   const discountPercent = Math.round(item.percent_discount);
   const itemId = item.id;
   const navigate = useNavigate();
+  const typeBadge = showTypeBadge ? TYPE_BADGE_MAP[item.model_type] || null : null;
 
   const fallbackImage = `https://picsum.photos/seed/${itemId}/300/380`;
-  const [imgSrc, setImgSrc] = useState(item.pry_image || fallbackImage);
-
-  useEffect(() => {
-    setImgSrc(item.pry_image || fallbackImage);
-  }, [item.pry_image, fallbackImage]);
+  const primaryImage = item.pry_image || fallbackImage;
+  const [failedSrc, setFailedSrc] = useState(null);
+  const imgSrc = failedSrc === primaryImage ? fallbackImage : primaryImage;
 
   const rating = Number(item.avg_rating || "");
   const reviewCount = Number(item.review_count || item.reviews) || 0;
@@ -60,7 +70,7 @@ export function ItemCard({ item, view }) {
             <img
               src={imgSrc}
               alt={item.name}
-              onError={() => setImgSrc(fallbackImage)}
+              onError={() => setFailedSrc(primaryImage)}
               className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
             />
           </div>
@@ -68,6 +78,13 @@ export function ItemCard({ item, view }) {
           {/* Product Info */}
 
           <div>
+            {typeBadge && (
+              <span
+                className={`mb-1.5 inline-block rounded-md px-2 py-0.5 font-sans text-[10px] font-semibold uppercase tracking-wide ${typeBadge.className}`}
+              >
+                {typeBadge.label}
+              </span>
+            )}
             <h3 className="font-display text-base font-medium transition-colors group-hover:text-[#FFB400] text-[#F9FAFB]">
               {item.name}
             </h3>
@@ -137,12 +154,19 @@ export function ItemCard({ item, view }) {
             New
           </span>
         )}
+        {typeBadge && (
+          <span
+            className={`absolute bottom-3 left-3 z-10 rounded-md px-2 py-0.5 font-sans text-[10px] font-semibold uppercase tracking-wide shadow-sm backdrop-blur-sm ${typeBadge.className}`}
+          >
+            {typeBadge.label}
+          </span>
+        )}
 
         <img
           src={imgSrc}
           alt={item.name}
           loading="lazy"
-          onError={() => setImgSrc(fallbackImage)}
+          onError={() => setFailedSrc(primaryImage)}
           className="h-full w-full object-cover transition-transform duration-500 ease-out group-hover:scale-105"
         />
         <button

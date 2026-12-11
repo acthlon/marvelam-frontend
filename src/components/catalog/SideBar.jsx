@@ -1,19 +1,15 @@
 import { X, Star } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import FilterGroup from "./FilterGroup";
 import formatNaira from "../../utils/formatNaira";
 import toTitleCase from "../../utils/textFormatter";
 import { getCategoryCode } from "../../hooks/useCatalogPage";
+import { focusRing } from "../../utils/theme";
 
 const QUALITY_CATEGORIES = ["LUXURY", "PREMIUM", "REGULAR"];
 const RATINGS = [5, 4, 3, 2, 1];
 
-// ============================================================================
-// SECTION 1: Sidebar Component & On-Demand Drawer Props
-// ============================================================================
-// What this does: Renders the catalog filter sidebar (desktop) and drawer (mobile).
-// In simple English: Lets the user pick category, quality, rating, and max price
-// and notifies the parent page so the backend returns matching items.
+
 export default function Sidebar({
   catalogData,
   maxPrice = 500000,
@@ -26,15 +22,23 @@ export default function Sidebar({
   onCloseMobile,
   selectedRating = "all",
   setSelectedRating,
+  drawerOnly = false,
+  customCategories = null,
+  categoryTitle,
+  drawerTitle,
+  showCategoryTypeLabel = false,
 }) {
   const isMaterialCatalog = Boolean(catalogData?.all_material_categories);
-  const categories = catalogData?.all_product_categories
-    ? catalogData?.all_product_categories
-    : catalogData?.all_material_categories || [];
+  const categories = customCategories
+    ? customCategories
+    : catalogData?.all_product_categories
+      ? catalogData?.all_product_categories
+      : catalogData?.all_material_categories || [];
 
-  const categoryGroupTitle = isMaterialCatalog
-    ? "Fabric Categories"
-    : "Product Categories";
+  const categoryGroupTitle =
+    categoryTitle || (isMaterialCatalog ? "Fabric Categories" : "Product Categories");
+  const resolvedDrawerTitle =
+    drawerTitle || `Filter ${isMaterialCatalog ? "Fabrics" : "Products"}`;
 
   // Track active slider drag locally; fall back to prop maxPrice when not dragging
   const [dragPrice, setDragPrice] = useState(null);
@@ -47,14 +51,18 @@ export default function Sidebar({
     }
   };
 
+  useEffect(() => {
+    if (!isMobileOpen) return;
+    const handleKeyDown = (event) => {
+      if (event.key === "Escape") onCloseMobile?.();
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [isMobileOpen, onCloseMobile]);
+
   const textColorClass = "text-white/70 hover:text-[#FFB400]";
 
-  // ============================================================================
-  // SECTION 2: Shared Filter Controls Renderer
-  // ============================================================================
-  // What this does: Builds the 4 filter groups once for both desktop and mobile views.
-  // In simple English: One shared checklist used both in the permanent desktop side
-  // panel and inside the pop-out mobile drawer so nothing is duplicated.
+ 
   const renderFilterGroups = (closeOnSelect = false) => {
     const closeIfMobile = () => {
       if (closeOnSelect) onCloseMobile?.();
@@ -63,58 +71,65 @@ export default function Sidebar({
     return (
       <>
         {/* Main Categories */}
-        <FilterGroup title={categoryGroupTitle}>
-          <ul className="space-y-2.5 font-sans text-sm">
-            <li>
-              <button
-                type="button"
-                onClick={() => {
-                  setSelectedCategory?.("all");
-                  closeIfMobile();
-                }}
-                className={`text-left transition-colors duration-150 ${
-                  selectedCategory === "all"
-                    ? "font-semibold text-[#FFB400]"
-                    : textColorClass
-                }`}
-              >
-                All Categories
-              </button>
-            </li>
+        {categories.length > 0 && (
+          <FilterGroup title={categoryGroupTitle}>
+            <ul className="space-y-2.5 font-sans text-sm">
+              <li>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelectedCategory?.("all");
+                    closeIfMobile();
+                  }}
+                  className={`text-left transition-colors duration-150 ${
+                    selectedCategory === "all"
+                      ? "font-semibold text-[#FFB400]"
+                      : textColorClass
+                  }`}
+                >
+                  All Categories
+                </button>
+              </li>
 
-            {categories.map((cat) => {
-              const catCode = getCategoryCode(cat);
-              const displayName = cat?.name_display || cat?.name;
+              {categories.map((cat) => {
+                const catCode = getCategoryCode(cat);
+                const displayName = cat?.name_display || cat?.name;
 
-              const safeSelected = String(
-                selectedCategory || "",
-              ).toLowerCase();
+                const safeSelected = String(
+                  selectedCategory || "",
+                ).toLowerCase();
 
-              const isSelected =
-                Boolean(safeSelected) &&
-                safeSelected === String(catCode).toLowerCase();
+                const isSelected =
+                  Boolean(safeSelected) &&
+                  safeSelected === String(catCode).toLowerCase();
 
-              return (
-                <li key={cat?.id || catCode}>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setSelectedCategory?.(catCode);
-                      closeIfMobile();
-                    }}
-                    className={`text-left transition-colors duration-150 ${
-                      isSelected
-                        ? "font-semibold text-[#FFB400]"
-                        : textColorClass
-                    }`}
-                  >
-                    {displayName}
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
-        </FilterGroup>
+                return (
+                  <li key={`${cat?.type_label || "cat"}-${cat?.id ?? catCode}`}>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSelectedCategory?.(catCode);
+                        closeIfMobile();
+                      }}
+                      className={`flex items-center gap-2 text-left transition-colors duration-150 ${focusRing} ${
+                        isSelected
+                          ? "font-semibold text-[#FFB400]"
+                          : textColorClass
+                      }`}
+                    >
+                      <span>{displayName}</span>
+                      {showCategoryTypeLabel && cat?.type_label && (
+                        <span className="rounded bg-white/5 px-1.5 py-0.5 text-[10px] uppercase tracking-wider text-white/45">
+                          {cat.type_label}
+                        </span>
+                      )}
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          </FilterGroup>
+        )}
 
         {/* Quality Categories */}
         <FilterGroup title="Quality Categories">
@@ -239,64 +254,65 @@ export default function Sidebar({
     );
   };
 
-  // ============================================================================
-  // SECTION 3: Desktop Side Panel & Mobile-Only On-Demand Drawer
-  // ============================================================================
-  // What this does: Shows the inline sidebar on desktop (lg:block) and keeps the
-  // mobile drawer closed (isMobileOpen = false) until triggered below lg.
-  // In simple English: Desktop gets the normal side shelf; mobile hides the shelf
-  // completely and only slides it out when the user taps the Filters button.
+  
   return (
     <>
       {/* Desktop Inline Sidebar (>= 1024px) */}
-      <aside className="hidden w-64 mt-8 shrink-0 lg:block">
-        <div className="rounded-2xl border p-6 transition-all duration-300 border-white/10 bg-[#151515]">
-          {renderFilterGroups(false)}
-        </div>
-
-        {/* Tailoring Card */}
-        <div className="relative mt-6 overflow-hidden rounded-2xl shadow-[0_4px_20px_rgba(0,0,0,0.06)]">
-          <img
-            src="https://picsum.photos/seed/mac-tailoring/400/500"
-            alt="Tailoring service"
-            className="h-56 w-full object-cover"
-          />
-          <div className="absolute inset-0 bg-gradient-to-t from-[#0F0F0F] via-[#0F0F0F]/60 to-transparent" />
-          <div className="absolute inset-x-0 bottom-0 p-5">
-            <p className="font-display text-lg leading-tight text-[#F9FAFB]">
-              Need a perfect fit?
-            </p>
-            <p className="mt-1 font-sans text-xs text-white/70">
-              We offer professional tailoring services to make it just for you.
-            </p>
-            <button
-              type="button"
-              className="mt-3 rounded-md border border-[#FFB400] px-4 py-2 font-sans text-xs font-semibold text-[#FFB400] transition-colors duration-200 hover:bg-[#FFB400] hover:text-[#0F0F0F]"
-            >
-              Book Tailoring
-            </button>
+      {!drawerOnly && (
+        <aside className="hidden w-64 mt-8 shrink-0 lg:block">
+          <div className="rounded-2xl border p-6 transition-all duration-300 border-white/10 bg-[#151515]">
+            {renderFilterGroups(false)}
           </div>
-        </div>
-      </aside>
 
-      {/* Mobile Drawer (< 1024px, hidden until Filters button is clicked) */}
+          {/* Tailoring Card */}
+          <div className="relative mt-6 overflow-hidden rounded-2xl shadow-[0_4px_20px_rgba(0,0,0,0.06)]">
+            <img
+              src="https://picsum.photos/seed/mac-tailoring/400/500"
+              alt="Tailoring service"
+              className="h-56 w-full object-cover"
+            />
+            <div className="absolute inset-0 bg-gradient-to-t from-[#0F0F0F] via-[#0F0F0F]/60 to-transparent" />
+            <div className="absolute inset-x-0 bottom-0 p-5">
+              <p className="font-display text-lg leading-tight text-[#F9FAFB]">
+                Need a perfect fit?
+              </p>
+              <p className="mt-1 font-sans text-xs text-white/70">
+                We offer professional tailoring services to make it just for you.
+              </p>
+              <button
+                type="button"
+                className="mt-3 rounded-md border border-[#FFB400] px-4 py-2 font-sans text-xs font-semibold text-[#FFB400] transition-colors duration-200 hover:bg-[#FFB400] hover:text-[#0F0F0F]"
+              >
+                Book Tailoring
+              </button>
+            </div>
+          </div>
+        </aside>
+      )}
+
+      {/* Slide-Over Filter Drawer */}
       {isMobileOpen && (
-        <div className="fixed inset-0 z-50 flex lg:hidden">
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={resolvedDrawerTitle}
+          className={`fixed inset-0 z-50 flex ${drawerOnly ? "" : "lg:hidden"}`}
+        >
           <div
             className="fixed inset-0 bg-black/75 backdrop-blur-sm"
             onClick={onCloseMobile}
           />
 
-          <div className="relative z-10 ml-auto flex h-full w-full max-w-xs flex-col p-6 shadow-2xl overflow-y-auto bg-[#151515] text-white">
+          <div className="relative z-10 ml-auto flex h-full w-full max-w-xs flex-col p-6 shadow-2xl overflow-y-auto bg-[#151515] text-white border-l border-white/10">
             <div className="flex items-center justify-between border-b pb-4 mb-4 border-white/10">
               <h2 className="font-display text-lg font-semibold">
-                Filter {isMaterialCatalog ? "Fabrics" : "Products"}
+                {resolvedDrawerTitle}
               </h2>
               <button
                 type="button"
                 onClick={onCloseMobile}
                 aria-label="Close filters"
-                className="rounded-md p-1 opacity-70 hover:opacity-100"
+                className={`rounded-md p-1 opacity-70 hover:opacity-100 ${focusRing}`}
               >
                 <X size={20} />
               </button>
@@ -307,7 +323,7 @@ export default function Sidebar({
             <button
               type="button"
               onClick={onCloseMobile}
-              className="mt-6 w-full rounded-md bg-[#FFB400] py-2.5 font-sans text-sm font-semibold text-[#0F0F0F]"
+              className={`mt-6 w-full rounded-md bg-[#FFB400] py-2.5 font-sans text-sm font-semibold text-[#0F0F0F] ${focusRing}`}
             >
               Done
             </button>
