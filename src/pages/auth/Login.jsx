@@ -162,10 +162,13 @@ export default function Login() {
                     <div className="rounded-2xl sm:rounded-3xl border border-white/10 p-6 sm:p-9 shadow-[0_20px_50px_rgba(0,0,0,0.7)] backdrop-blur-xl bg-[#141414]/95 transition-all duration-300">
                         {/* Header Badge & Title */}
                         <div className="text-center mb-7 sm:mb-8">
-                            <div className="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-gradient-to-tr from-[#141414] to-[#252525] border-2 border-[#FFB400] shadow-[0_0_20px_rgba(255,180,0,0.35)] mb-3 transition-transform hover:scale-105 duration-300">
-                                <span className="font-display text-2xl font-bold tracking-tight text-[#FFB400]">
-                                    MAC
-                                </span>
+                            <div className="inline-flex items-center justify-center w-14 h-14 p-1.5 overflow-hidden rounded-2xl bg-gradient-to-tr from-[#141414] to-[#252525] border-2 border-[#FFB400] shadow-[0_0_20px_rgba(255,180,0,0.35)] mb-3 transition-transform hover:scale-105 duration-300">
+                                <img
+                                    src="/favicon.png"
+                                    alt="Marvelam Apparel & Clothing"
+                                    decoding="async"
+                                    className="h-full w-full object-contain"
+                                />
                             </div>
                             <h1 className="font-display text-3xl sm:text-4xl font-semibold tracking-tight text-white">
                                 Sign In

@@ -1,6 +1,8 @@
 import { Link } from "react-router";
 import { ChevronRight } from "lucide-react";
 import { PaymentBadges } from "../common/PaymentGatewayBadge";
+import logo from "../../assets/logo.png";
+
 
 const FOOTER_COLUMNS = [
   {
@@ -45,9 +47,7 @@ export default function Footer() {
           <span className="block font-display text-2xl text-[#FFB400]">
             MAC
           </span>
-          <span className="block font-sans text-xs tracking-[0.2em] text-white/60">
-            MARVELAM
-          </span>
+
           <p className="mt-4 max-w-xs font-sans text-sm leading-relaxed text-white/50">
             Luxury ready-made dresses and premium fabrics for the modern, modest
             and confident woman.

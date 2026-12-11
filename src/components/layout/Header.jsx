@@ -10,8 +10,8 @@ import {
   ChevronRight,
 } from "lucide-react";
 import { useCart } from "../cart/CartContext"
-import {isAuthenticated} from "../../utils/client"
-
+import { isAuthenticated } from "../../utils/client"
+import logo from "../../assets/logo.png"
 
 const NAV_LINKS = [
   { label: "Home", path: "/" },
@@ -203,20 +203,17 @@ export default function Header({ searchQuery = "", setSearchQuery }) {
         </button>
 
         {/* Brand Logo */}
-        <Link to="/" className="shrink-0 text-center leading-none">
-          <span className="block font-display text-3xl tracking-wide text-[#FFB400]">
-            MAC
-          </span>
-          <span
-            className={`block font-sans text-[9px] font-semibold tracking-[0.2em] ${"text-white/70"}`}
-          >
-            MARVELAM
-          </span>
-          <span
-            className={`block font-sans text-[7px] tracking-[0.15em] ${"text-white/40"}`}
-          >
-            APPAREL &amp; CLOTHING
-          </span>
+        <Link
+          to="/"
+          aria-label="Marvelam Apparel & Clothing Home" 
+          className="flex shrink-0 items-center"      
+        >
+          <img
+            src={logo}
+            alt="Marvelam Apparel & Clothing"          
+            decoding="async"                           
+            className="h-12 w-auto object-contain sm:h-14" 
+          />
         </Link>
 
         {/* Desktop Search Input */}
@@ -283,8 +280,8 @@ export default function Header({ searchQuery = "", setSearchQuery }) {
               type="button"
               onClick={handleAllCategoriesClick}
               className={`flex items-center gap-1.5 transition-colors duration-150 ${isAllCategoriesActive
-                  ? "border-b-2 border-[#FFB400] pb-3 -mb-3 font-semibold text-[#FFB400]"
-                  : "text-white/85 hover:text-[#FFB400]"
+                ? "border-b-2 border-[#FFB400] pb-3 -mb-3 font-semibold text-[#FFB400]"
+                : "text-white/85 hover:text-[#FFB400]"
                 }`}
             >
               All Categories
@@ -297,12 +294,12 @@ export default function Header({ searchQuery = "", setSearchQuery }) {
                 <Link
                   to={link.path}
                   className={`flex items-center gap-1 transition-colors duration-150 ${active
-                      ? "border-b-2 border-[#FFB400] pb-3 -mb-3 font-semibold text-[#FFB400]"
-                      : link.highlight
-                        ? "text-[#FFB400] hover:text-[#e09e00] font-medium"
-                        : link.sale
-                          ? "text-red-500 hover:text-red-400"
-                          : "text-white/75 hover:text-[#FFB400]"
+                    ? "border-b-2 border-[#FFB400] pb-3 -mb-3 font-semibold text-[#FFB400]"
+                    : link.highlight
+                      ? "text-[#FFB400] hover:text-[#e09e00] font-medium"
+                      : link.sale
+                        ? "text-red-500 hover:text-red-400"
+                        : "text-white/75 hover:text-[#FFB400]"
                     }`}
                 >
                   {link.label}
