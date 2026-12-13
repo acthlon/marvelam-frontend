@@ -11,7 +11,7 @@ const SOCIAL_LINKS = [
     id: "instagram",
     name: "Instagram",
     icon: InstagramIcon,
-    url: "https://instagram.com",
+    url: "https://www.instagram.com/marvelam_apparel_and_clothing/",
   },
   {
     id: "facebook",
