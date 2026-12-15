@@ -27,6 +27,7 @@ export const ENDPOINTS = {
     UPDATE_PASSWORD: (pk) => `api/v1/auth/update-password/${pk}/`,
     ORDERS: "api/v1/orders/index/",
     ORDER_DETAILS: (orderNumber) => `api/v1/orders/${orderNumber}/details/`,
+    ORDER_TRACK: (trackingId) => `api/v1/orders/track/${encodeURIComponent(trackingId)}/`,
     PRODUCTS: "api/v1/products/",
     PRODUCT_DETAIL_URL: (slug, id) => `api/v1/products/${slug}/${id}/`,
     MATERIALS: "api/v1/materials/",
@@ -40,6 +41,8 @@ export const ENDPOINTS = {
     DELIVERY_ADDRESS_MANAGE: (address_id) => `api/v1/orders/address/delivery/${address_id}/manage/`,
     DELIVERY_METHODS: "api/v1/orders/delivery-method/",
     PLACE_ORDER: "api/v1/orders/place-order/",
+    PAYMENT_VERIFY: "api/v1/payments/verify/",
+    PAYMENT_REINITIALIZE: (orderId) => `api/v1/payments/${orderId}/initialize/`,
 };
 
 

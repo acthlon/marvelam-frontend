@@ -32,9 +32,15 @@ export default function ConfirmationView({ orderResult, onReturnToCatalog }) {
       )}
 
       <p className="mx-auto mt-3 max-w-md font-sans text-sm text-white/70">
-        We&apos;ve received your order and sent a confirmation receipt to{" "}
-        <strong className="text-[#FFB400]">{orderResult.email}</strong>. Our
-        master tailors are already preparing your luxury pieces.
+        {orderResult.email ? (
+          <>
+            We&apos;ve received your order and sent a confirmation receipt to{" "}
+            <strong className="text-[#FFB400]">{orderResult.email}</strong>. Our
+            master tailors are already preparing your luxury pieces.
+          </>
+        ) : (
+          "We've received your order and sent your confirmation receipt by email. Our master tailors are already preparing your luxury pieces."
+        )}
       </p>
 
       <div className="mt-8 rounded-xl border border-white/10 bg-[#1A1A1A] p-6 text-left">
@@ -44,13 +50,26 @@ export default function ConfirmationView({ orderResult, onReturnToCatalog }) {
               Shipping Destination
             </span>
             <p className="mt-1.5 text-sm font-semibold text-white">
-              {orderResult.first_name} {orderResult.last_name}
+              {[orderResult.first_name, orderResult.last_name]
+                .filter(Boolean)
+                .join(" ") || "Marvelam Valued Client"}
             </p>
-            <p className="mt-0.5 text-white/70">
-              {orderResult.delivery_address}, {orderResult.city},{" "}
-              {orderResult.state}
-            </p>
-            <p className="mt-0.5 text-white/70">{orderResult.phone_number}</p>
+            {[orderResult.delivery_address, orderResult.city, orderResult.state]
+              .filter(Boolean)
+              .length > 0 && (
+              <p className="mt-0.5 text-white/70">
+                {[
+                  orderResult.delivery_address,
+                  orderResult.city,
+                  orderResult.state,
+                ]
+                  .filter(Boolean)
+                  .join(", ")}
+              </p>
+            )}
+            {orderResult.phone_number && (
+              <p className="mt-0.5 text-white/70">{orderResult.phone_number}</p>
+            )}
           </div>
 
           <div>
@@ -58,13 +77,14 @@ export default function ConfirmationView({ orderResult, onReturnToCatalog }) {
               Delivery &amp; Payment
             </span>
             <p className="mt-1.5 text-sm font-semibold text-white">
-              {orderResult.deliveryMethodLabel}
+              {orderResult.deliveryMethodLabel || "Standard Delivery"}
             </p>
             <p className="mt-0.5 text-white/70">
-              Payment Method: {orderResult.paymentMethodLabel}
+              Payment Method: {orderResult.paymentMethodLabel || "Paystack"}
             </p>
             <p className="mt-2 font-display text-base font-bold text-[#FFB400]">
-              Total Due: {formatNaira(orderResult.total)}
+              {orderResult.isPaid ? "Total Paid" : "Total Due"}:{" "}
+              {formatNaira(orderResult.total)}
             </p>
           </div>
         </div>

@@ -1,16 +1,13 @@
-// ============================================================================
-// FILE: src/pages/checkout/CheckOutPage.jsx
-// MODULE: Marvelam Apparel & Clothing (MAC) — Checkout Orchestrator
-// ARCHITECTURE: Single-Snapshot Checkout (GET /checkout/) -> Address CRUD ->
-//               Delivery & Payment Selection -> POST /orders/place-order/
-// ============================================================================
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router";
 import {
   AlertCircle,
+  ArrowRight,
   Check,
   ChevronRight,
+  Clock,
+  CreditCard,
   Loader2,
   RefreshCw,
   ShoppingBag,
@@ -29,11 +26,16 @@ import PaymentMethodSection from "../../components/checkout/PaymentMethodSection
 import ReviewItemsSection from "../../components/checkout/ReviewItemsSection";
 import StockModal from "../../components/common/StockModal";
 import apiClient, { ENDPOINTS, isAuthenticated } from "../../utils/client";
+import formatNaira from "../../utils/formatNaira";
+import {
+  extractPaymentAmounts,
+  extractPaymentErrorMessage,
+  isOnlineUnpaidOrder,
+  reinitializeOrderPayment,
+} from "../../utils/paymentCallback";
 import { getCartItemStockState, parseStockError } from "../../utils/stock";
 
-// ============================================================================
 // SECTION 1: CHECKOUT PROGRESS STEPPER & HELPERS
-// ============================================================================
 // What this does: Renders the 3-stage checkout funnel indicator and normalizes
 // backend error messages and address payloads.
 // In simple English: Like airport boarding zone markers plus a translator that
@@ -120,30 +122,54 @@ function parseCheckoutStockLines(lines = []) {
 }
 
 function extractServerMessage(err, fallback) {
-  if (err?.code === "ECONNABORTED") {
-    return "The payment gateway timed out before responding. No order was finalized—please try again or choose another payment method.";
-  }
-  const data = err?.response?.data;
-  if (!data) {
-    return err?.message && !err?.response
-      ? "Network error while contacting the server. Please check your connection and try again."
-      : fallback;
-  }
-  if (typeof data === "string") return data;
-  const unwrap = (val) => (Array.isArray(val) ? val[0] : val);
-  const msg =
-    unwrap(data.detail) ||
-    unwrap(data.message) ||
-    unwrap(data.error) ||
-    unwrap(data.non_field_errors);
-  if (msg) return String(msg);
+  return extractPaymentErrorMessage(err, fallback);
+}
 
-  const firstKey = Object.keys(data)[0];
-  if (firstKey) {
-    const val = data[firstKey];
-    return Array.isArray(val) ? `${firstKey}: ${val[0]}` : `${firstKey}: ${val}`;
+const PLACE_ORDER_MAX_ATTEMPTS = 3;
+const PLACE_ORDER_TIMEOUT_MS = 18000;
+
+function generateIdempotencyKey() {
+  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
+    return crypto.randomUUID();
   }
-  return fallback;
+  return `${Date.now()}-${Math.random().toString(36).slice(2, 11)}`;
+}
+
+function isTransientPlaceOrderError(err) {
+  if (!err?.response) return true;
+  if (
+    err?.code === "ECONNABORTED" ||
+    err?.code === "ERR_CANCELED" ||
+    err?.name === "CanceledError" ||
+    err?.name === "AbortError"
+  ) {
+    return true;
+  }
+  const statusCode = err.response.status;
+  return statusCode === 502 || statusCode === 503 || statusCode === 504;
+}
+
+const MODE_B_ALLOWED_STATUSES = ["CREATED", "PENDING", "ON_HOLD", "FAILED"];
+
+async function fetchRecentUnpaidOrderFallback() {
+  try {
+    const res = await apiClient.get(ENDPOINTS.ORDERS, { params: { page: 1 } });
+    const list = Array.isArray(res?.data?.results)
+      ? res.data.results
+      : Array.isArray(res?.data)
+        ? res.data
+        : [];
+    return (
+      list.find((order) =>
+        isOnlineUnpaidOrder(order, {
+          maxAgeHours: 24,
+          allowStatuses: MODE_B_ALLOWED_STATUSES,
+        })
+      ) || null
+    );
+  } catch {
+    return null;
+  }
 }
 
 
@@ -193,6 +219,19 @@ export default function CheckOutPage() {
   const [stockModalDismissed, setStockModalDismissed] = useState(false);
   const [serverStockModal, setServerStockModal] = useState(null);
 
+  // Mode B (< 24h unpaid online order recovery) & Phase 1 idempotency/abort refs
+  const [pendingUnpaidOrder, setPendingUnpaidOrder] = useState(null);
+  const [modeBPaying, setModeBPaying] = useState(false);
+  const [modeBError, setModeBError] = useState("");
+  const idempotencyKeyRef = useRef(null);
+  const activeAbortRef = useRef(null);
+
+  useEffect(() => {
+    return () => {
+      activeAbortRef.current?.abort();
+    };
+  }, []);
+
   const applyCheckoutSnapshot = useCallback((data = {}) => {
     const nextAddresses = Array.isArray(data.delivery_address)
       ? data.delivery_address
@@ -209,21 +248,53 @@ export default function CheckOutPage() {
     );
     const nextItems = Array.isArray(data.items) ? data.items : [];
     const nextSummary = data.order_summary || {};
+    const directPending = data.pending_payment_order  || null;
 
     setAddresses(nextAddresses);
     setDeliveryMethods(nextDeliveryMethods);
     setPaymentMethods(nextPaymentMethods);
     setCheckoutItems(nextItems);
     setOrderSummary(nextSummary);
+
+    if (nextItems.length > 0) {
+      setPendingUnpaidOrder(null);
+    } else if (
+      directPending &&
+      isOnlineUnpaidOrder(directPending, {
+        maxAgeHours: 24,
+        allowStatuses: MODE_B_ALLOWED_STATUSES,
+      })
+    ) {
+      setPendingUnpaidOrder(directPending);
+    } else if (directPending && !directPending.created_at) {
+      setPendingUnpaidOrder(
+        isOnlineUnpaidOrder(directPending, {
+          allowStatuses: MODE_B_ALLOWED_STATUSES,
+        })
+          ? directPending
+          : null
+      );
+    } else {
+      setPendingUnpaidOrder(null);
+    }
+
+    return { nextItems, hasDirectPending: Boolean(directPending) };
   }, []);
 
   const loadCheckoutSnapshot = useCallback(
     async ({ silent = false } = {}) => {
-      if (!isAuthenticated()) return;
+      if (!isAuthenticated()) return null;
       try {
         const response = await apiClient.get(ENDPOINTS.CHECKOUT);
-        applyCheckoutSnapshot(response?.data || {});
+        const { nextItems, hasDirectPending } = applyCheckoutSnapshot(
+          response?.data || {}
+        );
+        if (nextItems.length === 0 && !hasDirectPending) {
+          const fallbackOrder = await fetchRecentUnpaidOrderFallback();
+          setPendingUnpaidOrder(fallbackOrder);
+        }
         setCheckoutError("");
+        return { items: nextItems };
       } catch (err) {
         if (!silent) {
           setCheckoutError(
@@ -233,6 +304,7 @@ export default function CheckOutPage() {
             )
           );
         }
+        return null;
       } finally {
         if (!silent) {
           setCheckoutLoading(false);
@@ -247,10 +319,16 @@ export default function CheckOutPage() {
     let active = true;
     apiClient
       .get(ENDPOINTS.CHECKOUT)
-      .then((response) => {
+      .then(async (response) => {
         if (!active) return;
-        applyCheckoutSnapshot(response?.data || {});
-        setCheckoutError("");
+        const { nextItems, hasDirectPending } = applyCheckoutSnapshot(
+          response?.data || {}
+        );
+        if (nextItems.length === 0 && !hasDirectPending) {
+          const fallbackOrder = await fetchRecentUnpaidOrderFallback();
+          if (active) setPendingUnpaidOrder(fallbackOrder);
+        }
+        if (active) setCheckoutError("");
       })
       .catch((err) => {
         if (!active) return;
@@ -431,6 +509,8 @@ export default function CheckOutPage() {
   };
 
   // 8. Place Order Submission (POST /api/v1/orders/place-order/)
+  // Phase 1 Bounded Retry: up to 3 attempts (18s AbortController timeout per attempt)
+  // reusing one idempotency_key per checkout intent so dropped responses replay cleanly in O(1).
   const handlePlaceOrder = async () => {
     setSubmitError("");
 
@@ -470,90 +550,171 @@ export default function CheckOutPage() {
     setSectionErrors({});
     setIsSubmitting(true);
 
-    try {
-      const response = await apiClient.post(ENDPOINTS.PLACE_ORDER, {
-        delivery_address_id: selectedAddress.id,
-        delivery_method_id: selectedDelivery.id,
-        payment_method_id: selectedPayment.id,
-      });
+    if (!idempotencyKeyRef.current) {
+      idempotencyKeyRef.current = generateIdempotencyKey();
+    }
 
-      const resData = response?.data?.data || response?.data || {};
+    const payload = {
+      delivery_address_id: selectedAddress.id,
+      delivery_method_id: selectedDelivery.id,
+      payment_method_id: selectedPayment.id,
+      idempotency_key: idempotencyKeyRef.current,
+    };
 
-      // Branch A: Paystack / Gateway Redirect
-      if (resData.authorization_url) {
-        window.location.assign(resData.authorization_url);
-        return;
-      }
+    for (let attempt = 1; attempt <= PLACE_ORDER_MAX_ATTEMPTS; attempt += 1) {
+      const controller = new AbortController();
+      activeAbortRef.current = controller;
+      const timeoutId = setTimeout(() => controller.abort(), PLACE_ORDER_TIMEOUT_MS);
 
-      // Guard: gateway order created without redirect URL must not render COD confirmation
-      const paymentCode = String(selectedPayment.code || "").toLowerCase();
-      const isOnlinePayment =
-        paymentCode.includes("paystack") || paymentCode.includes("card");
-      if (isOnlinePayment || resData.status === "CREATED") {
+      try {
+        const response = await apiClient.post(ENDPOINTS.PLACE_ORDER, payload, {
+          signal: controller.signal,
+        });
+
+        const resData = response?.data?.data || response?.data || {};
+
+        // Branch A: Paystack / Gateway Redirect
+        if (resData.authorization_url) {
+          window.location.assign(resData.authorization_url);
+          return;
+        }
+
+        // Guard: gateway order created without redirect URL must not render COD confirmation
+        const paymentCode = String(selectedPayment.code || "").toLowerCase();
+        const isOnlinePayment =
+          paymentCode.includes("paystack") || paymentCode.includes("card");
+        if (isOnlinePayment || resData.status === "CREATED") {
+          setIsSubmitting(false);
+          setSubmitError(
+            "Payment gateway link could not be generated. Please try again or choose Cash on Delivery."
+          );
+          window.scrollTo({ top: 0, behavior: "smooth" });
+          return;
+        }
+
+        // Branch B: Cash on Delivery / Immediate Order Confirmation
+        idempotencyKeyRef.current = null;
+        setOrderResult({
+          orderId:
+            resData.order_number || resData.order_id || resData.id || "Confirmed",
+          message: resData.message || "",
+          dateCreated: resData.date_created || "",
+          paymentStatus: resData.payment_status || "PENDING",
+          ...selectedAddress,
+          deliveryMethodLabel:
+            selectedDelivery.name_display ||
+            selectedDelivery.label ||
+            selectedDelivery.name ||
+            "Delivery",
+          paymentMethodLabel:
+            selectedPayment.display_code ||
+            selectedPayment.label ||
+            selectedPayment.code ||
+            "Cash on Delivery",
+          items: displayItems,
+          total: totalDue,
+        });
+
         setIsSubmitting(false);
-        setSubmitError(
-          "Payment gateway link could not be generated. Please try again or choose Cash on Delivery."
-        );
+        refreshCart?.();
         window.scrollTo({ top: 0, behavior: "smooth" });
         return;
+      } catch (err) {
+        // Ensure any hung socket is closed before retrying or reconciling
+        controller.abort();
+
+        if (!isTransientPlaceOrderError(err)) {
+          // 4xx validation or stock error -> fail fast and mint a fresh key on next click
+          idempotencyKeyRef.current = null;
+          setIsSubmitting(false);
+
+          const stockErr = parseStockError(err);
+          if (stockErr.isStockError) {
+            await loadCheckoutSnapshot({ silent: true });
+            refreshCart?.();
+            const parsedItems =
+              stockErr.items.length > 0
+                ? parseCheckoutStockLines(stockErr.items)
+                : [];
+            setServerStockModal({
+              title: "Inventory Updated — Action Required",
+              message:
+                stockErr.items.length > 0
+                  ? "Some items in your cart are out of stock or exceed what is currently available. Your cart items have been preserved—return to your cart to reduce quantities or remove unavailable items."
+                  : `${stockErr.message} Your cart items have been preserved—return to your cart to update quantities or remove unavailable items.`,
+              items: parsedItems,
+            });
+            setStockModalDismissed(false);
+            return;
+          }
+
+          setSubmitError(
+            extractServerMessage(
+              err,
+              "Unable to place your order right now. Please try again."
+            )
+          );
+          window.scrollTo({ top: 0, behavior: "smooth" });
+          return;
+        }
+
+        // Exhausted all 3 transient attempts -> reconcile against backend truth
+        if (attempt === PLACE_ORDER_MAX_ATTEMPTS) {
+          const snapshot = await loadCheckoutSnapshot({ silent: true });
+          setIsSubmitting(false);
+
+          if (snapshot && snapshot.items.length === 0) {
+            // Order was created and cart cleared while response dropped -> Mode B takes over
+            refreshCart?.();
+            window.scrollTo({ top: 0, behavior: "smooth" });
+            return;
+          }
+
+          setSubmitError(
+            "We couldn't reach the server after 3 attempts. Check your internet connection and tap Place Order again."
+          );
+          window.scrollTo({ top: 0, behavior: "smooth" });
+          return;
+        }
+      } finally {
+        clearTimeout(timeoutId);
+        if (activeAbortRef.current === controller) {
+          activeAbortRef.current = null;
+        }
       }
-
-      // Branch B: Cash on Delivery / Immediate Order Confirmation
-      setOrderResult({
-        orderId:
-          resData.order_number || resData.order_id || resData.id || "Confirmed",
-        message: resData.message || "",
-        dateCreated: resData.date_created || "",
-        paymentStatus: resData.payment_status || "PENDING",
-        ...selectedAddress,
-        deliveryMethodLabel:
-          selectedDelivery.name_display ||
-          selectedDelivery.label ||
-          selectedDelivery.name ||
-          "Delivery",
-        paymentMethodLabel:
-          selectedPayment.display_code ||
-          selectedPayment.label ||
-          selectedPayment.code ||
-          "Cash on Delivery",
-        items: displayItems,
-        total: totalDue,
-      });
-
-      setIsSubmitting(false);
-      refreshCart?.();
-      window.scrollTo({ top: 0, behavior: "smooth" });
-    } catch (err) {
-      setIsSubmitting(false);
-      const stockErr = parseStockError(err);
-      if (stockErr.isStockError) {
-        await loadCheckoutSnapshot({ silent: true });
-        refreshCart?.();
-        const parsedItems =
-          stockErr.items.length > 0
-            ? parseCheckoutStockLines(stockErr.items)
-            : [];
-        setServerStockModal({
-          title: "Inventory Updated — Action Required",
-          message:
-            stockErr.items.length > 0
-              ? "Some items in your cart are out of stock or exceed what is currently available. Your cart items have been preserved—return to your cart to reduce quantities or remove unavailable items."
-              : `${stockErr.message} Your cart items have been preserved—return to your cart to update quantities or remove unavailable items.`,
-          items: parsedItems,
-        });
-        setStockModalDismissed(false);
-        return;
-      }
-
-      setSubmitError(
-        extractServerMessage(
-          err,
-          "Unable to place your order right now. Please try again."
-        )
-      );
-      window.scrollTo({ top: 0, behavior: "smooth" });
     }
   };
+
+  // Mode B: Single-click recovery payment (no 3x auto-retry loop since Order already exists)
+  const handleCompleteModeBPayment = async () => {
+    if (!pendingUnpaidOrder || modeBPaying) return;
+    setModeBError("");
+    setModeBPaying(true);
+    try {
+      const methodCode = pendingUnpaidOrder.payment_method_name || "PAYSTACK";
+      const result = await reinitializeOrderPayment({
+        orderId: pendingUnpaidOrder.id,
+        methodCode,
+      });
+      if (result.action === "CALLBACK") {
+        navigate(result.callbackPath);
+        return;
+      }
+      window.location.assign(result.authorizationUrl);
+    } catch (err) {
+      setModeBPaying(false);
+      setModeBError(
+        extractPaymentErrorMessage(
+          err,
+          "Unable to start payment for this order right now. Please try again."
+        )
+      );
+    }
+  };
+
+  // Mode B financial breakdown (supports full unpaid orders and ON_HOLD underpayments)
+  const modeBAmounts = extractPaymentAmounts(pendingUnpaidOrder || {});
+  const isModeBPartial = modeBAmounts.hasPriorPartialPayment;
 
   return (
     <div className="min-h-screen bg-[#0F0F0F] font-sans text-white antialiased">
@@ -622,6 +783,152 @@ export default function CheckOutPage() {
                 Return to Cart
               </Link>
             </div>
+          </div>
+        ) : displayItems.length === 0 && pendingUnpaidOrder ? (
+          <div className="mx-auto max-w-xl rounded-2xl border border-amber-500/30 bg-[#151515] p-6 sm:p-9 shadow-2xl">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-500/40 bg-amber-500/10 px-3 py-1 font-sans text-xs font-semibold text-amber-400">
+                <Clock size={13} />{" "}
+                {isModeBPartial ? "On Hold • Balance Due" : "Awaiting Payment"}
+              </span>
+              {pendingUnpaidOrder.order_number && (
+                <span className="font-mono text-xs font-semibold text-white/75">
+                  Order #{pendingUnpaidOrder.order_number}
+                </span>
+              )}
+            </div>
+
+            <h1 className="mt-4 font-display text-2xl font-semibold text-[#F9FAFB] sm:text-3xl">
+              {isModeBPartial
+                ? "Complete Your Remaining Balance"
+                : "Complete Your Unpaid Order"}
+            </h1>
+            <p className="mt-2 font-sans text-sm leading-relaxed text-white/70">
+              {isModeBPartial ? (
+                <>
+                  Your earlier payment of{" "}
+                  <strong className="text-emerald-300">
+                    {formatNaira(modeBAmounts.amountPaid)}
+                  </strong>{" "}
+                  is safely recorded on this order. Pay only the remaining
+                  balance below to release fulfillment.
+                </>
+              ) : (
+                "Your order was created and saved, and your bag was cleared so your items stay reserved. Complete your payment below to confirm fulfillment."
+              )}
+            </p>
+
+            <div className="mt-6 rounded-xl border border-white/10 bg-[#1A1A1A] p-4 space-y-2.5 text-xs font-sans">
+              <div className="flex items-center justify-between">
+                <span className="text-white/55">Order Total</span>
+                <span
+                  className={
+                    isModeBPartial
+                      ? "font-semibold text-white"
+                      : "font-display text-lg font-bold text-[#FFB400]"
+                  }
+                >
+                  {formatNaira(modeBAmounts.totalAmount)}
+                </span>
+              </div>
+              {isModeBPartial && (
+                <>
+                  <div className="flex items-center justify-between">
+                    <span className="text-emerald-300/80">
+                      Previously Paid &amp; Safe
+                    </span>
+                    <span className="font-semibold text-emerald-400">
+                      {formatNaira(modeBAmounts.amountPaid)}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between border-t border-white/10 pt-2">
+                    <span className="font-semibold text-amber-300">
+                      Remaining Balance Due
+                    </span>
+                    <span className="font-display text-lg font-bold text-[#FFB400]">
+                      {formatNaira(modeBAmounts.remaining)}
+                    </span>
+                  </div>
+                </>
+              )}
+              {Number(pendingUnpaidOrder.total_items || 0) > 0 && (
+                <div className="flex items-center justify-between text-white/70">
+                  <span>Items Reserved</span>
+                  <span>
+                    {pendingUnpaidOrder.total_items}{" "}
+                    {Number(pendingUnpaidOrder.total_items) === 1 ? "item" : "items"}
+                  </span>
+                </div>
+              )}
+              {(pendingUnpaidOrder.ordered_day || pendingUnpaidOrder.created_at) && (
+                <div className="flex items-center justify-between text-white/60">
+                  <span>Created</span>
+                  <span>
+                    {pendingUnpaidOrder.ordered_day ||
+                      new Date(pendingUnpaidOrder.created_at).toLocaleString()}
+                  </span>
+                </div>
+              )}
+            </div>
+
+            {modeBError && (
+              <div
+                role="alert"
+                className="mt-4 flex items-start gap-2 rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 font-sans text-xs text-red-300"
+              >
+                <AlertCircle size={15} className="mt-0.5 shrink-0 text-red-400" />
+                <span>{modeBError}</span>
+              </div>
+            )}
+
+            <div className="mt-6 flex flex-col gap-3 sm:flex-row">
+              <button
+                type="button"
+                disabled={modeBPaying}
+                onClick={handleCompleteModeBPayment}
+                className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-[#FFB400] px-6 py-3.5 font-sans text-sm font-bold text-[#0F0F0F] shadow-md shadow-[#FFB400]/20 transition-all hover:bg-[#FFB400]/90 disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer"
+              >
+                {modeBPaying ? (
+                  <>
+                    <Loader2 size={16} className="animate-spin" />
+                    <span>Redirecting to Paystack...</span>
+                  </>
+                ) : (
+                  <>
+                    <CreditCard size={16} />
+                    <span>
+                      {isModeBPartial
+                        ? `Complete Remaining Balance (${formatNaira(modeBAmounts.remaining)})`
+                        : "Complete Payment Now"}
+                    </span>
+                    <ArrowRight size={15} />
+                  </>
+                )}
+              </button>
+              <Link
+                to="/account/orders"
+                className="flex items-center justify-center rounded-xl border border-white/15 px-5 py-3.5 font-sans text-xs font-semibold text-white/80 transition-colors hover:border-[#FFB400] hover:text-[#FFB400]"
+              >
+                View Order History
+              </Link>
+              <Link
+                to="/ready-made"
+                className="flex items-center justify-center rounded-xl border border-white/15 px-5 py-3.5 font-sans text-xs font-semibold text-white/70 transition-colors hover:border-white/30 hover:text-white"
+              >
+                Continue Shopping
+              </Link>
+            </div>
+
+            {pendingUnpaidOrder.payment_reference && (
+              <div className="mt-4 border-t border-white/10 pt-3.5 text-center">
+                <Link
+                  to={`/payment/callback?reference=${encodeURIComponent(pendingUnpaidOrder.payment_reference)}`}
+                  className="font-sans text-xs font-medium text-white/60 underline-offset-4 transition-colors hover:text-[#FFB400] hover:underline"
+                >
+                  Already debited on Paystack? Check payment status
+                </Link>
+              </div>
+            )}
           </div>
         ) : displayItems.length === 0 ? (
           <div className="mx-auto flex max-w-lg flex-col items-center justify-center rounded-2xl border border-white/10 bg-[#151515] p-10 text-center">
@@ -706,6 +1013,7 @@ export default function CheckOutPage() {
                   addresses={addresses}
                   selectedAddressId={effectiveSelectedAddressId}
                   onSelectAddress={(id) => {
+                    idempotencyKeyRef.current = null;
                     setSelectedAddressId(id);
                     setSubmitError("");
                     setSectionErrors((prev) => ({
@@ -724,6 +1032,7 @@ export default function CheckOutPage() {
                   methods={deliveryMethods}
                   selectedId={selectedDeliveryId}
                   onSelect={(id) => {
+                    idempotencyKeyRef.current = null;
                     setSelectedDeliveryId(id);
                     setSubmitError("");
                     setSectionErrors((prev) => ({
@@ -738,6 +1047,7 @@ export default function CheckOutPage() {
                   methods={paymentMethods}
                   selectedId={selectedPaymentId}
                   onSelect={(id) => {
+                    idempotencyKeyRef.current = null;
                     setSelectedPaymentId(id);
                     setSubmitError("");
                     setSectionErrors((prev) => ({
