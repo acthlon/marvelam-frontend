@@ -1,43 +1,121 @@
-import toTitleCase from "../../utils/textFormatter";
-import axios from "axios";
-import { Link } from "react-router";
+
+// ARCHITECTURE: Auto-fetches GET api/v1/orders/track/<tracking_id>/ via
+//               authenticated apiClient when arriving from ConfirmationView,
+//               DiscrepancyCallbackView, OrderHistory, or ?tracking_id= URL.
+
+
+import { useEffect, useState } from "react";
+import { Link, useLocation, useSearchParams } from "react-router";
 import {
-  Search,
-  Truck,
-  CheckCircle2,
-  Clock,
-  MapPin,
-  Calendar,
-  Copy,
-  Check,
-  Mail,
-  MessageCircle,
-  ChevronRight,
-  ArrowRight,
-  Box,
-  Share2,
-  X,
+  AlertCircle,
   AlertTriangle,
+  ArrowRight,
+  Check,
+  ChevronRight,
+  Clock,
+  Copy,
+  Loader2,
+  Mail,
+  MapPin,
+  MessageCircle,
+  Search,
+  Share2,
+  Truck,
+  X,
 } from "lucide-react";
 
-import Footer from "../../components/layout/Footer";
-import { useState, useRef } from "react";
+import apiClient, { ENDPOINTS, isAuthenticated } from "../../utils/client";
+import { extractPaymentErrorMessage } from "../../utils/paymentCallback";
+import toTitleCase from "../../utils/textFormatter";
 
-// 1. Helper to handle spaces vs underscores and case-sensitivity
+
+// SECTION 1: TIMELINE NORMALIZATION & TRACKING PAGE
+
+// What this does: Normalizes backend timeline keys and auto-loads shipment status.
+// In simple English: Reads your tracking number from the previous screen or search box,
+// asks Django for live delivery checkpoints, and draws the progress bar.
+
 const normalize = (key = "") => key.replace(/[\s_]+/g, "_").toUpperCase();
 
-export default function TrackingPage() {
-  const inputRef = useRef(null);
-  const [timeLine, setTimeLine] = useState([]);
-  const [trackingId, setTrackingId] = useState("");
-  const [data, setData] = useState("");
+const FUTURE_STAGES = [
+  { key: "SHIPPED", label: "Shipped" },
+  { key: "OUT_FOR_DELIVERY", label: "Out For Delivery" },
+  { key: "DELIVERED", label: "Delivered" },
+];
 
-  // Base future stages to append IF the order is still active
-  const FUTURE_STAGES = [
-    { key: "SHIPPED", label: "Shipped" },
-    { key: "OUT_FOR_DELIVERY", label: "Out For Delivery" },
-    { key: "DELIVERED", label: "Delivered" },
-  ];
+export default function TrackingPage() {
+  const location = useLocation();
+  const [searchParams, setSearchParams] = useSearchParams();
+
+  // Resolve incoming tracking ID from URL query or navigation state (Track Order CTA)
+  const activeTrackingId = String(
+    searchParams.get("tracking_id") ||
+      searchParams.get("id") ||
+      location.state?.trackingId ||
+      ""
+  ).trim();
+
+  const [inputValue, setInputValue] = useState(activeTrackingId);
+  const [trackingId, setTrackingId] = useState(activeTrackingId);
+  const [fetchNonce, setFetchNonce] = useState(0);
+  const [timeLine, setTimeLine] = useState([]);
+  const [data, setData] = useState(null);
+  const [loading, setLoading] = useState(() => Boolean(activeTrackingId));
+  const [error, setError] = useState("");
+  const [needsAuth, setNeedsAuth] = useState(false);
+  const [copiedKey, setCopiedKey] = useState("");
+
+  // Single-source fetch effect: runs automatically on arrival from Track Order button
+  // or whenever the user submits a new tracking ID in the search bar.
+  useEffect(() => {
+    if (!activeTrackingId) return;
+
+    let ignore = false;
+
+    apiClient
+      .get(ENDPOINTS.ORDER_TRACK(activeTrackingId))
+      .then((response) => {
+        if (ignore) return;
+        const payload = response?.data || {};
+        const resolvedId = payload.tracking_id || activeTrackingId;
+        setData(payload);
+        setTimeLine(Array.isArray(payload.timeline) ? payload.timeline : []);
+        setTrackingId(resolvedId);
+        setInputValue(resolvedId);
+        setError("");
+        setNeedsAuth(false);
+      })
+      .catch((err) => {
+        if (ignore) return;
+        const code = err?.response?.status;
+        if (code === 401 || !isAuthenticated()) {
+          setNeedsAuth(true);
+          setError("Please sign in to view live tracking details for this order.");
+        } else if (code === 404) {
+          setNeedsAuth(false);
+          setError(
+            `No shipment found for tracking ID "${activeTrackingId}" under your account.`
+          );
+        } else {
+          setNeedsAuth(false);
+          setError(
+            extractPaymentErrorMessage(
+              err,
+              "Unable to fetch tracking details right now. Please try again."
+            )
+          );
+        }
+        setData(null);
+        setTimeLine([]);
+      })
+      .finally(() => {
+        if (!ignore) setLoading(false);
+      });
+
+    return () => {
+      ignore = true;
+    };
+  }, [activeTrackingId, fetchNonce]);
 
   // 2. Identify the terminal state
   const isDelivered = timeLine.some(
@@ -90,23 +168,43 @@ export default function TrackingPage() {
 
   // 5. Calculate progress
   const completedCount = stagesToDisplay.filter((s) => s.isCompleted).length;
-  const totalCount = stagesToDisplay.length;
+  const totalCount = stagesToDisplay.length || 1;
   const progressPercentage = isDelivered
     ? 100
     : Math.round((completedCount / totalCount) * 100);
 
-  const fetchTimeLine = async (e) => {
-    e.preventDefault(); // prevent the page from reloading
+  const fetchTimeLine = (e) => {
+    e.preventDefault();
 
-    const id = inputRef.current.value.trim();
+    const id = inputValue.trim();
     if (!id) return;
+
     setTrackingId(id);
+    setLoading(true);
+    setError("");
+    setNeedsAuth(false);
 
-    const response = await axios.get(`api/v1/orders/track/${id}/`);
-    setTimeLine(response.data.timeline);
-    setData(response.data);
-
+    if (id === activeTrackingId) {
+      setFetchNonce((n) => n + 1);
+    } else {
+      setSearchParams({ tracking_id: id }, { replace: true });
+    }
   };
+
+  const handleCopyText = async (text, key) => {
+    if (!text) return;
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedKey(key);
+      setTimeout(() => setCopiedKey((prev) => (prev === key ? "" : prev)), 2000);
+    } catch {
+      // Clipboard API unavailable in restricted contexts
+    }
+  };
+
+  const loginReturnTarget = trackingId
+    ? `/track?tracking_id=${encodeURIComponent(trackingId)}`
+    : "/track";
 
   return (
     <div className="min-h-screen font-sans antialiased transition-colors duration-300 bg-[#0F0F0F] text-white">
@@ -130,8 +228,12 @@ export default function TrackingPage() {
           </Link>
           <ChevronRight size={12} aria-hidden="true" />
           <span className="text-[#FFB400]">Track Order</span>
-          <ChevronRight size={12} aria-hidden="true" />
-          <span className="text-white/80">#{trackingId}</span>
+          {trackingId && (
+            <>
+              <ChevronRight size={12} aria-hidden="true" />
+              <span className="text-white/80">#{trackingId}</span>
+            </>
+          )}
         </nav>
 
         {/* Page Hero Header */}
@@ -161,7 +263,8 @@ export default function TrackingPage() {
                 />
                 <input
                   type="text"
-                  ref={inputRef}
+                  value={inputValue}
+                  onChange={(e) => setInputValue(e.target.value)}
                   placeholder="e.g. MAC-82914 or MLM-TRK-82914-NG"
                   className="w-full rounded-xl border py-3.5 pl-11 pr-4 font-sans text-sm focus:border-[#FFB400] focus:outline-none transition-colors border-white/15 bg-[#202020] text-white placeholder:text-white/35"
                 />
@@ -169,42 +272,68 @@ export default function TrackingPage() {
 
               <button
                 type="submit"
-                className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#FFB400] px-7 py-3.5 font-sans text-sm font-semibold text-[#0F0F0F] transition-all duration-200 hover:bg-[#FFB400]/90 hover:scale-[1.01] active:scale-[0.99] shadow-md shadow-[#FFB400]/20 cursor-pointer"
+                disabled={loading}
+                className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#FFB400] px-7 py-3.5 font-sans text-sm font-semibold text-[#0F0F0F] transition-all duration-200 hover:bg-[#FFB400]/90 hover:scale-[1.01] active:scale-[0.99] shadow-md shadow-[#FFB400]/20 disabled:opacity-60 cursor-pointer"
               >
-                Track Package
-                <ArrowRight size={16} />
+                {loading ? (
+                  <>
+                    <Loader2 size={16} className="animate-spin" />
+                    <span>Tracking...</span>
+                  </>
+                ) : (
+                  <>
+                    Track Package
+                    <ArrowRight size={16} />
+                  </>
+                )}
               </button>
             </form>
 
-            {/* Quick Demo Preview Pills */}
-            {/* <div className="mt-4 flex flex-wrap items-center justify-center gap-2 pt-3 border-t border-dashed border-white/10 sm:justify-start">
-              <span className="text-[11px] font-medium text-white/45">
-                Sample Orders:
-              </span>
-              <button
-                type="button"
-                className="rounded-full border px-3 py-1 font-sans text-[11px] font-semibold transition-all duration-150 border-[#FFB400] bg-[#FFB400] text-[#0F0F0F]"
-              >
-                MAC-82914 &middot; Out for Delivery
-              </button>
-              <button
-                type="button"
-                className="rounded-full border px-3 py-1 font-sans text-[11px] font-semibold transition-all duration-150 border-white/15 bg-[#1F1F1F] text-white/70 hover:border-[#FFB400]/60 hover:text-[#FFB400]"
-              >
-                MAC-74019 &middot; In Transit
-              </button>
-              <button
-                type="button"
-                className="rounded-full border px-3 py-1 font-sans text-[11px] font-semibold transition-all duration-150 border-white/15 bg-[#1F1F1F] text-white/70 hover:border-[#FFB400]/60 hover:text-[#FFB400]"
-              >
-                MAC-91204 &middot; Delivered
-              </button>
-            </div> */}
+
           </div>
         </section>
 
-        {/* Tracking Details Showcase */}
-        {trackingId === data.tracking_id && (
+        {/* Loading / Error / Tracking Details Showcase */}
+        {loading ? (
+          <div className="mx-auto flex max-w-xl flex-col items-center justify-center rounded-2xl border border-white/10 bg-[#161616] p-10 text-center">
+            <Loader2 size={30} className="animate-spin text-[#FFB400]" />
+            <p className="mt-3 font-sans text-sm text-white/70">
+              Loading live shipment timeline for{" "}
+              <span className="font-mono font-semibold text-[#FFB400]">
+                {trackingId}
+              </span>
+              ...
+            </p>
+          </div>
+        ) : error ? (
+          <div
+            role="alert"
+            className="mx-auto flex max-w-xl flex-col items-center justify-center rounded-2xl border border-red-500/25 bg-[#161616] p-8 text-center"
+          >
+            <AlertCircle size={30} className="text-red-400" />
+            <p className="mt-3 font-sans text-sm text-red-300">{error}</p>
+            <div className="mt-5 flex flex-wrap justify-center gap-3">
+              {needsAuth && (
+                <Link
+                  to="/login"
+                  state={{
+                    from: loginReturnTarget,
+                    infoMsg: "Please sign in to track your order.",
+                  }}
+                  className="rounded-xl bg-[#FFB400] px-6 py-2.5 font-sans text-xs font-bold text-[#0F0F0F] hover:bg-[#FFB400]/90"
+                >
+                  Sign In
+                </Link>
+              )}
+              <Link
+                to="/account/orders"
+                className="rounded-xl border border-white/15 px-5 py-2.5 font-sans text-xs font-semibold text-white/80 hover:border-[#FFB400] hover:text-[#FFB400]"
+              >
+                View Order History
+              </Link>
+            </div>
+          </div>
+        ) : data && data.tracking_id ? (
           <div className="space-y-8">
             {/* Top Overview Banner Card */}
             <div className="rounded-2xl border p-6 sm:p-8 transition-all border-white/10 bg-[#161616] shadow-xl shadow-black/30">
@@ -240,10 +369,25 @@ export default function TrackingPage() {
                 <div className="flex items-center gap-2.5">
                   <button
                     type="button"
+                    onClick={() =>
+                      handleCopyText(
+                        `${window.location.origin}/track?tracking_id=${encodeURIComponent(data.tracking_id)}`,
+                        "share"
+                      )
+                    }
                     className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/5 px-4 py-2 text-xs font-semibold text-white/80 transition-all hover:border-[#FFB400] hover:text-[#FFB400] hover:bg-[#FFB400]/10 cursor-pointer"
                   >
-                    <Share2 size={13} />
-                    <span>Share Tracking</span>
+                    {copiedKey === "share" ? (
+                      <>
+                        <Check size={13} className="text-emerald-400" />
+                        <span className="text-emerald-300">Link Copied</span>
+                      </>
+                    ) : (
+                      <>
+                        <Share2 size={13} />
+                        <span>Share Tracking</span>
+                      </>
+                    )}
                   </button>
                 </div>
               </div>
@@ -261,9 +405,14 @@ export default function TrackingPage() {
                     <button
                       type="button"
                       title="Copy Tracking ID"
+                      onClick={() => handleCopyText(data.tracking_id, "id")}
                       className="rounded p-0.5 text-white/40 transition-colors hover:text-white cursor-pointer"
                     >
-                      <Copy size={13} />
+                      {copiedKey === "id" ? (
+                        <Check size={13} className="text-emerald-400" />
+                      ) : (
+                        <Copy size={13} />
+                      )}
                     </button>
                   </div>
                 </div>
@@ -496,76 +645,7 @@ export default function TrackingPage() {
 
               {/* Right Column: Destination, Items & Support */}
               <div className="space-y-6">
-                {/* Delivery Snapshot */}
-                {/* <div className="rounded-2xl border p-6 transition-colors border-white/10 bg-[#161616]">
-                  <div className="flex items-center gap-2 mb-4 pb-3 border-b border-white/10">
-                    <MapPin size={16} className="text-[#FFB400]" />
-                    <h3 className="font-sans text-sm font-semibold uppercase tracking-wider text-[#FFB400]">
-                      Shipping Destination
-                    </h3>
-                  </div>
 
-                  <div className="space-y-1.5 text-xs">
-                    <p className="font-semibold text-sm">Amina Yusuf</p>
-                    <p className="text-white/70">
-                      14 Admiralty Way, Lekki Phase 1
-                    </p>
-                    <p className="text-white/70">Lagos, Lagos State</p>
-                    <p className="pt-1 text-white/60">
-                      Contact: +234 803 291 0021
-                    </p>
-                  </div>
-                </div> */}
-
-                {/* Items in Package */}
-                {/* <div className="rounded-2xl border p-6 transition-colors border-white/10 bg-[#161616]">
-                  <div className="flex items-center gap-2 mb-4 pb-3 border-b border-white/10">
-                    <Box size={16} className="text-[#FFB400]" />
-                    <h3 className="font-sans text-sm font-semibold uppercase tracking-wider text-[#FFB400]">
-                      Items in Package (2)
-                    </h3>
-                  </div>
-
-                  <div className="space-y-3">
-                    <div className="flex items-center gap-3">
-                      <img
-                        src="https://picsum.photos/seed/mac-abaya-gold/160/200"
-                        alt="Royal Gold Embroidered Silk Abaya"
-                        className="h-14 w-12 rounded-lg object-cover bg-neutral-800"
-                      />
-                      <div className="flex-1 min-w-0 text-xs">
-                        <p className="font-medium text-white truncate">
-                          Royal Gold Embroidered Silk Abaya
-                        </p>
-                        <p className="text-white/50 text-[11px]">
-                          Size: M &middot; Qty: 1
-                        </p>
-                        <p className="font-semibold text-[#FFB400] mt-0.5">
-                          ₦48,000
-                        </p>
-                      </div>
-                    </div>
-
-                    <div className="flex items-center gap-3 pt-3 border-t border-white/5">
-                      <img
-                        src="https://picsum.photos/seed/mac-scarf-champagne/160/200"
-                        alt="Champagne Luxury Silk Scarf"
-                        className="h-14 w-12 rounded-lg object-cover bg-neutral-800"
-                      />
-                      <div className="flex-1 min-w-0 text-xs">
-                        <p className="font-medium text-white truncate">
-                          Champagne Luxury Silk Scarf
-                        </p>
-                        <p className="text-white/50 text-[11px]">
-                          Size: One Size &middot; Qty: 1
-                        </p>
-                        <p className="font-semibold text-[#FFB400] mt-0.5">
-                          ₦15,000
-                        </p>
-                      </div>
-                    </div>
-                  </div>
-                </div> */}
 
                 {/* Support & Courier Contact Card */}
                 <div className="rounded-2xl border p-6 transition-colors border-white/10 bg-[#161616]">
@@ -598,7 +678,7 @@ export default function TrackingPage() {
               </div>
             </div>
           </div>
-        )}
+        ) : null}
 
         {/* FAQ Section */}
         <section className="mt-16 border-t border-white/10 pt-12">
