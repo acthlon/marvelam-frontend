@@ -114,16 +114,28 @@ export default function AccountSidebar({
                     <li key={item.id}>
                       <Link
                         to={item.link}
-                        className={`group flex items-center justify-between rounded-xl px-3 py-2.5 text-sm font-medium text-white/70 hover:bg-white/5 hover:text-white transition-all ${focusRing}`}
+                        className={`group flex items-center justify-between rounded-xl px-3 py-2.5 text-sm font-medium transition-all ${focusRing} ${
+                          isActive
+                            ? "bg-[#FFB400]/15 text-[#FFB400] font-semibold"
+                            : "text-white/70 hover:bg-white/5 hover:text-white"
+                        }`}
                       >
                         <div className="flex items-center gap-3">
                           <Icon
                             size={17}
-                            className="text-neutral-400 group-hover:text-[#FFB400] transition-colors"
+                            className={
+                              isActive
+                                ? "text-[#FFB400]"
+                                : "text-neutral-400 group-hover:text-[#FFB400] transition-colors"
+                            }
                           />
                           <span>{item.label}</span>
                         </div>
-                        <ChevronRight size={14} className="opacity-40" />
+                        {isActive ? (
+                          <span className="h-1.5 w-1.5 rounded-full bg-[#FFB400]" />
+                        ) : (
+                          <ChevronRight size={14} className="opacity-40" />
+                        )}
                       </Link>
                     </li>
                   );

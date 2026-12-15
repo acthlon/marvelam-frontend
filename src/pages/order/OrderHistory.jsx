@@ -1,17 +1,12 @@
 import { useEffect, useMemo, useState } from "react";
-import { Link, useNavigate } from "react-router";
-import axios from "axios";
+import { Link, useNavigate, useOutletContext, useSearchParams } from "react-router";
 import {
   Package,
-  MapPin,
-  Settings,
-  LogOut,
   Truck,
   CheckCircle2,
   XCircle,
   Clock,
   Download,
-  Heart,
   Star,
   Search,
   AlertCircle,
@@ -24,25 +19,34 @@ import {
   ChevronLeft,
   Printer,
   X,
-  LayoutDashboard,
+  PauseCircle,
+  Wallet,
+  CreditCard,
+  Loader2,
 } from "lucide-react";
 
 import { theme, focusRing } from "../../utils/theme";
 import formatNaira from "../../utils/formatNaira";
 
-/* ─────────────────────────── Navigation & Status Tokens ─────────────────────────── */
+import apiClient, { ENDPOINTS } from "../../utils/client";
+import {
+  extractPaymentAmounts,
+  extractPaymentErrorMessage,
+  isOnlineUnpaidOrder,
+  reinitializeOrderPayment,
+  submitOverpaymentResolution,
+} from "../../utils/paymentCallback";
 
-const ACCOUNT_NAV = [
-  { label: "Dashboard", icon: LayoutDashboard, path: "/account" },
-  { label: "Orders", icon: Package, active: true, path: "/account/orders" },
-  { label: "Wishlist", icon: Heart, path: "/ready-made" },
-  { label: "Addresses", icon: MapPin, path: "/account" },
-  { label: "Account Details", icon: Settings, path: "/account" },
-];
+
+
+/* ─────────────────────────── Status Tokens ─────────────────────────── */
 
 export const STATUS_FILTERS = [
   "All Orders",
+  "Awaiting Payment",
   "Processing",
+  "On Hold",
+  "Overpayment",
   "Shipped",
   "Delivered",
   "Cancelled",
@@ -51,10 +55,25 @@ export const STATUS_FILTERS = [
 ];
 
 export const STATUS_STYLES = {
+  "Awaiting Payment": {
+    icon: CreditCard,
+    className: "border-amber-500/40 bg-amber-500/10 text-amber-400",
+    label: "Awaiting Payment",
+  },
   Processing: {
     icon: Clock,
     className: "border-[#FFB400]/40 bg-[#FFB400]/10 text-[#FFB400]",
     label: "Processing",
+  },
+  "On Hold": {
+    icon: PauseCircle,
+    className: "border-amber-500/40 bg-amber-500/10 text-amber-400",
+    label: "On Hold",
+  },
+  Overpayment: {
+    icon: Wallet,
+    className: "border-emerald-400/40 bg-emerald-400/10 text-emerald-300",
+    label: "Overpayment",
   },
   Shipped: {
     icon: Truck,
@@ -98,6 +117,62 @@ export function getOrderCategory(order) {
     .toUpperCase()
     .trim()
     .replace(/_/g, " ");
+
+  const paymentStatus = String(order.payment_status || "")
+    .toUpperCase()
+    .trim()
+    .replace(/_/g, " ");
+
+  const paymentDiscrepancy = String(order.payment_discrepancy || "")
+    .toUpperCase()
+    .trim();
+
+  // 1. Overpayment Category Detection (BE-ADR-001: order is CONFIRMED, never ON_HOLD)
+  const amountPaid = parseFloat(order.amount_paid) || 0;
+  const totalAmount =
+    parseFloat(order.total_amount) ||
+    parseFloat(order.total_price) ||
+    parseFloat(order.grand_total) ||
+    0;
+
+  const isOverpaid =
+    paymentDiscrepancy === "OVERPAID" ||
+    paymentDiscrepancy === "CREDITED_TO_WALLET" ||
+    paymentDiscrepancy === "REFUND_REQUESTED" ||
+    paymentDiscrepancy === "REFUNDED" ||
+    orderStatus === "OVERPAID" ||
+    orderStatus === "OVERPAYMENT" ||
+    orderStatus === "OVER_PAYMENT" ||
+    paymentStatus === "OVERPAID" ||
+    paymentStatus === "OVERPAYMENT" ||
+    order.is_overpaid === true ||
+    parseFloat(order.overpayment_amount) > 0 ||
+    parseFloat(order.extra_payment) > 0 ||
+    parseFloat(order.excess_amount) > 0 ||
+    (amountPaid > totalAmount && totalAmount > 0);
+
+  if (isOverpaid) {
+    return "Overpayment";
+  }
+
+  // 2. On Hold Category Detection (strictly reserved for UNDERPAID / explicit hold)
+  const isOnHold =
+    paymentDiscrepancy === "UNDERPAID" ||
+    orderStatus === "ON_HOLD" ||
+    orderStatus === "ON HOLD" ||
+    orderStatus === "HOLD" ||
+    deliveryStatus === "ON_HOLD" ||
+    deliveryStatus === "ON HOLD" ||
+    deliveryStatus === "HOLD";
+
+  if (isOnHold) {
+    return "On Hold";
+  }
+
+  // 3. Awaiting Payment (Unpaid online orders — COD orders fall through to Processing)
+  if (isOnlineUnpaidOrder(order)) {
+    return "Awaiting Payment";
+  }
 
   if (
     orderStatus === "FAILED" ||
@@ -318,72 +393,6 @@ function InvoiceModal({ order, isOpen, onClose }) {
   );
 }
 
-/* ─────────────────────────── Component: Account Sidebar ─────────────────────────── */
-
-function AccountSidebar() {
-  const navigate = useNavigate();
-  const userEmail =
-    localStorage.getItem("mac_user_email") || "customer@marvelam.com";
-  const userInitial = userEmail.slice(0, 2).toUpperCase();
-
-  const handleLogout = (e) => {
-    e.preventDefault();
-    localStorage.removeItem("mac_auth_token");
-    localStorage.removeItem("token");
-    localStorage.removeItem("mac_user_email");
-    sessionStorage.removeItem("mac_auth_token");
-    navigate("/");
-  };
-
-  return (
-    <aside className="hidden w-64 shrink-0 lg:block">
-      <div className={`rounded-xl border p-5 ${theme.card}`}>
-        <div className="flex items-center gap-3 border-b border-white/10 pb-4">
-          <span className="flex h-11 w-11 items-center justify-center rounded-full bg-[#FFB400]/15 font-sans text-sm font-semibold text-[#FFB400]">
-            {userInitial}
-          </span>
-          <div className="min-w-0">
-            <p className="truncate font-sans text-sm font-semibold text-white">
-              Marvelam Customer
-            </p>
-            <p className={`truncate font-sans text-xs ${theme.muted}`}>
-              {userEmail}
-            </p>
-          </div>
-        </div>
-
-        <ul className="mt-3 space-y-1 font-sans text-sm">
-          {ACCOUNT_NAV.map(({ label, icon: Icon, active, path }) => (
-            <li key={label}>
-              <Link
-                to={path || "#"}
-                className={`flex items-center gap-3 rounded-md px-3 py-2.5 transition-colors duration-150 ${
-                  active
-                    ? "bg-[#FFB400]/10 font-semibold text-[#FFB400]"
-                    : "text-white/70 hover:bg-white/5 hover:text-[#FFB400]"
-                }`}
-              >
-                <Icon size={16} />
-                {label}
-              </Link>
-            </li>
-          ))}
-          <li className="pt-2">
-            <button
-              type="button"
-              onClick={handleLogout}
-              className="flex w-full cursor-pointer items-center gap-3 rounded-md px-3 py-2.5 text-left text-red-500 transition-colors duration-150 hover:bg-red-500/10"
-            >
-              <LogOut size={16} />
-              Logout
-            </button>
-          </li>
-        </ul>
-      </div>
-    </aside>
-  );
-}
-
 /* ─────────────────────────── Component: Status Badge ─────────────────────────── */
 
 function StatusBadge({ category }) {
@@ -403,10 +412,18 @@ function StatusBadge({ category }) {
 /* ─────────────────────────── Component: Order Card ─────────────────────────── */
 
 function OrderCard({ order }) {
+  const navigate = useNavigate();
   const [expanded, setExpanded] = useState(false);
   const [showInvoice, setShowInvoice] = useState(false);
-  const items = order.orderitems || order.items || [];
+  const [resolutionStatus, setResolutionStatus] = useState(
+    order.overpayment_resolution || null
+  ); // null | 'WALLET_CREDITED' | 'REFUND_REQUESTED'
+  const [isProcessingAction, setIsProcessingAction] = useState(false);
+  const [actionFeedback, setActionFeedback] = useState(null);
+  const [isStartingPayment, setIsStartingPayment] = useState(false);
+  const [paymentActionError, setPaymentActionError] = useState("");
 
+  const items = order.orderitems || order.items || [];
   const category = getOrderCategory(order);
 
   const totalItemCount = items.reduce(
@@ -425,6 +442,81 @@ function OrderCard({ order }) {
         0;
       return sum + itemTotal;
     }, 0);
+
+  const extraPaymentAmount =
+    parseFloat(order.overpayment_amount) ||
+    parseFloat(order.extra_payment) ||
+    parseFloat(order.excess_amount) ||
+    Math.max(0, (parseFloat(order.amount_paid) || 0) - totalAmount) ||
+    (category === "Overpayment" ? 5000 : 0);
+
+  const { amountPaid, remaining: remainingBalance } = extractPaymentAmounts({
+    ...order,
+    total_amount: totalAmount,
+  });
+  const isUnderpaidHold =
+    String(order.payment_discrepancy || "").toUpperCase().trim() === "UNDERPAID" ||
+    (amountPaid > 0 && remainingBalance > 0);
+
+  const handleCompletePayment = async () => {
+    if (!order.id || isStartingPayment) return;
+    setPaymentActionError("");
+    setIsStartingPayment(true);
+    try {
+      const result = await reinitializeOrderPayment({
+        orderId: order.id,
+        methodCode: order.payment_method_name || "PAYSTACK",
+      });
+      if (result.action === "CALLBACK") {
+        setIsStartingPayment(false);
+        navigate(result.callbackPath);
+        return;
+      }
+      window.location.assign(result.authorizationUrl);
+    } catch (err) {
+      setIsStartingPayment(false);
+      setPaymentActionError(
+        extractPaymentErrorMessage(
+          err,
+          "Unable to initialize payment for this order. Please try again."
+        )
+      );
+    }
+  };
+
+  const handleAddToWallet = async () => {
+    setIsProcessingAction(true);
+    try {
+      const nextStatus = await submitOverpaymentResolution({
+        type: "WALLET",
+        orderNumber: order.order_number || order.id,
+        amount: extraPaymentAmount,
+      });
+      setResolutionStatus(nextStatus);
+      setActionFeedback(
+        `Extra payment of ${formatNaira(extraPaymentAmount)} was successfully credited to your Marvelam Atelier Wallet balance.`
+      );
+    } finally {
+      setIsProcessingAction(false);
+    }
+  };
+
+  const handleRequestRefund = async () => {
+    setIsProcessingAction(true);
+    try {
+      const nextStatus = await submitOverpaymentResolution({
+        type: "REFUND",
+        orderNumber: order.order_number || order.id,
+        amount: extraPaymentAmount,
+      });
+      setResolutionStatus(nextStatus);
+      setActionFeedback(
+        `Refund request for ${formatNaira(extraPaymentAmount)} has been submitted to accounting. Processing within 24–48 hours.`
+      );
+    } finally {
+      setIsProcessingAction(false);
+    }
+  };
 
   const displayOrderNumber =
     order.order_number || (order.id ? String(order.id).slice(0, 8) : "N/A");
@@ -559,6 +651,188 @@ function OrderCard({ order }) {
         </div>
       )}
 
+      {/* ─── Awaiting Payment Recovery Section ─── */}
+      {category === "Awaiting Payment" && (
+        <div className="border-t border-amber-500/20 bg-amber-500/10 px-5 py-3.5">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex items-center gap-2 text-amber-300">
+              <CreditCard size={16} className="shrink-0" />
+              <p className="font-sans text-xs leading-relaxed">
+                <span className="font-bold">Awaiting Payment:</span> Your order
+                has been saved and is waiting for payment confirmation before
+                fulfillment begins.
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              {order.payment_reference && (
+                <Link
+                  to={`/payment/callback?reference=${encodeURIComponent(order.payment_reference)}`}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-amber-400/40 bg-amber-400/10 px-3 py-2 font-sans text-xs font-semibold text-amber-200 transition-colors hover:bg-amber-400/20"
+                >
+                  <RefreshCw size={12} />
+                  <span>Already Paid? Check Status</span>
+                </Link>
+              )}
+              <button
+                type="button"
+                disabled={isStartingPayment}
+                onClick={handleCompletePayment}
+                className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-lg bg-[#FFB400] px-4 py-2 font-sans text-xs font-bold text-[#0F0F0F] transition-all hover:bg-[#FFB400]/90 disabled:opacity-60 cursor-pointer"
+              >
+                {isStartingPayment ? (
+                  <>
+                    <Loader2 size={13} className="animate-spin" />
+                    <span>Redirecting...</span>
+                  </>
+                ) : (
+                  <>
+                    <CreditCard size={13} />
+                    <span>Complete Payment</span>
+                  </>
+                )}
+              </button>
+            </div>
+          </div>
+          {paymentActionError && (
+            <p role="alert" className="mt-2 font-sans text-xs text-red-300">
+              {paymentActionError}
+            </p>
+          )}
+        </div>
+      )}
+
+      {/* ─── On Hold Notice Section ─── */}
+      {category === "On Hold" && (
+        <div className="border-t border-amber-500/20 bg-amber-500/10 px-5 py-3.5">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex items-center gap-2 text-amber-300">
+              <PauseCircle size={16} className="shrink-0" />
+              {isUnderpaidHold ? (
+                <p className="font-sans text-xs leading-relaxed">
+                  <span className="font-bold">Order On Hold (Balance Due):</span>{" "}
+                  Paid{" "}
+                  <span className="font-semibold text-white">
+                    {formatNaira(amountPaid)}
+                  </span>{" "}
+                  &bull; Remaining Balance:{" "}
+                  <span className="font-bold text-amber-200">
+                    {formatNaira(remainingBalance)}
+                  </span>
+                  . Settle the remaining balance to release fulfillment.
+                </p>
+              ) : (
+                <p className="font-sans text-xs leading-relaxed">
+                  <span className="font-bold">Order On Hold:</span> This order is
+                  awaiting client measurement verification or fabric allocation
+                  before proceeding to our master atelier.
+                </p>
+              )}
+            </div>
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              {isUnderpaidHold && (
+                <button
+                  type="button"
+                  disabled={isStartingPayment}
+                  onClick={handleCompletePayment}
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-[#FFB400] px-3.5 py-2 font-sans text-xs font-bold text-[#0F0F0F] transition-all hover:bg-[#FFB400]/90 disabled:opacity-60 cursor-pointer"
+                >
+                  {isStartingPayment ? (
+                    <>
+                      <Loader2 size={13} className="animate-spin" />
+                      <span>Redirecting...</span>
+                    </>
+                  ) : (
+                    <>
+                      <CreditCard size={13} />
+                      <span>Complete Remaining Balance</span>
+                    </>
+                  )}
+                </button>
+              )}
+              <a
+                href="https://wa.me/2348000000000"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex shrink-0 items-center gap-1.5 rounded-md border border-amber-400/40 bg-amber-400/10 px-3 py-1.5 font-sans text-xs font-semibold text-amber-300 hover:bg-amber-400/20"
+              >
+                <span>Contact Concierge</span>
+              </a>
+            </div>
+          </div>
+          {paymentActionError && (
+            <p role="alert" className="mt-2 font-sans text-xs text-red-300">
+              {paymentActionError}
+            </p>
+          )}
+        </div>
+      )}
+
+      {/* ─── Overpayment Resolution Section ─── */}
+      {category === "Overpayment" && (
+        <div className="border-t border-emerald-500/20 bg-gradient-to-r from-emerald-950/30 via-[#151515] to-[#151515] px-5 py-4">
+          <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+            <div className="space-y-1">
+              <div className="flex items-center gap-2">
+                <span className="flex h-6 w-6 items-center justify-center rounded-full bg-emerald-500/20 text-emerald-400">
+                  <Wallet size={14} />
+                </span>
+                <p className="font-sans text-xs font-bold uppercase tracking-wider text-emerald-400">
+                  Excess Payment Detected
+                </p>
+                <span className="rounded-full bg-emerald-500/20 px-2 py-0.5 text-[10px] font-bold text-emerald-300">
+                  +{formatNaira(extraPaymentAmount)}
+                </span>
+              </div>
+              <p className="font-sans text-xs text-white/70">
+                You paid <span className="font-semibold text-white">{formatNaira(totalAmount + extraPaymentAmount)}</span> for this order worth <span className="font-semibold text-white">{formatNaira(totalAmount)}</span>. Select how you would like your surplus of <span className="font-bold text-emerald-400">{formatNaira(extraPaymentAmount)}</span> handled:
+              </p>
+            </div>
+
+            {/* Overpayment Action Buttons */}
+            {!resolutionStatus ? (
+              <div className="flex flex-wrap items-center gap-2 pt-1 md:pt-0">
+                <button
+                  type="button"
+                  disabled={isProcessingAction}
+                  onClick={handleAddToWallet}
+                  className="flex items-center gap-1.5 rounded-lg bg-[#FFB400] px-3.5 py-2 font-sans text-xs font-bold text-[#0F0F0F] shadow-sm transition-all hover:bg-[#FFB400]/90 hover:scale-[1.02] disabled:opacity-50 cursor-pointer"
+                >
+                  <Wallet size={13} />
+                  <span>Add to Wallet Balance</span>
+                </button>
+
+                <button
+                  type="button"
+                  disabled={isProcessingAction}
+                  onClick={handleRequestRefund}
+                  className="flex items-center gap-1.5 rounded-lg border border-emerald-400/40 bg-emerald-500/10 px-3.5 py-2 font-sans text-xs font-semibold text-emerald-300 transition-all hover:bg-emerald-500/20 hover:border-emerald-400 disabled:opacity-50 cursor-pointer"
+                >
+                  <RotateCcw size={13} />
+                  <span>Request Refund</span>
+                </button>
+              </div>
+            ) : (
+              <div className="inline-flex items-center gap-2 rounded-lg border border-emerald-500/30 bg-emerald-500/15 px-3 py-1.5 text-xs font-semibold text-emerald-300">
+                <CheckCircle2 size={14} />
+                <span>
+                  {resolutionStatus === "WALLET_CREDITED"
+                    ? "Surplus Added to Wallet Balance"
+                    : "Refund Request Pending Approval"}
+                </span>
+              </div>
+            )}
+          </div>
+
+          {/* Action Feedback Banner */}
+          {actionFeedback && (
+            <div className="mt-3 flex items-center gap-2 rounded-lg border border-emerald-500/20 bg-emerald-500/10 px-3 py-2 text-xs text-emerald-200 animate-in fade-in">
+              <CheckCircle2 size={14} className="shrink-0 text-emerald-400" />
+              <span>{actionFeedback}</span>
+            </div>
+          )}
+        </div>
+      )}
+
       {/* Bottom Footer Actions */}
       <div className="flex flex-wrap items-center justify-between gap-3 border-t border-white/10 px-5 py-3">
         <Link
@@ -570,18 +844,22 @@ function OrderCard({ order }) {
 
         <div className="flex flex-wrap items-center gap-2">
           {/* Functional Track Order button linking to /track */}
-          <Link
-            to="/track"
-            state={{
-              trackingId: order.tracking_id || order.order_number,
-              orderNumber: order.order_number,
-            }}
-            className="inline-flex items-center gap-1.5 rounded-md border border-[#FFB400] bg-[#FFB400]/10 px-3.5 py-1.5 font-sans text-xs font-semibold text-[#FFB400] transition-colors duration-200 hover:bg-[#FFB400] hover:text-[#0F0F0F]"
-          >
-            <Truck size={13} /> Track Order
-          </Link>
+          {category !== "Awaiting Payment" && (
+            <Link
+              to="/track"
+              state={{
+                trackingId: order.tracking_id || order.order_number,
+                orderNumber: order.order_number,
+              }}
+              className="inline-flex items-center gap-1.5 rounded-md border border-[#FFB400] bg-[#FFB400]/10 px-3.5 py-1.5 font-sans text-xs font-semibold text-[#FFB400] transition-colors duration-200 hover:bg-[#FFB400] hover:text-[#0F0F0F]"
+            >
+              <Truck size={13} /> Track Order
+            </Link>
+          )}
 
-          {category !== "Cancelled" && category !== "Failed" && (
+          {category !== "Cancelled" &&
+            category !== "Failed" &&
+            category !== "Awaiting Payment" && (
             <button
               type="button"
               onClick={() => setShowInvoice(true)}
@@ -613,75 +891,147 @@ function OrderCard({ order }) {
 }
 
 /* ─────────────────────────── Component: Orders List Panel ─────────────────────────── */
-
-function OrdersPanel() {
+function OrdersPanel({ onSyncOrderTotal }) {
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
+
+  // Synchronize current page with URL query parameters (?page=X)
+  const currentPage = Math.max(1, parseInt(searchParams.get("page") || "1", 10));
+
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
-  const [currentPage, setCurrentPage] = useState(1);
   const [totalCount, setTotalCount] = useState(0);
+  const [fetchNonce, setFetchNonce] = useState(0);
   const [activeFilter, setActiveFilter] = useState("All Orders");
   const [query, setQuery] = useState("");
 
-  const authToken =
-    localStorage.getItem("mac_auth_token") ||
-    localStorage.getItem("token") ||
-    sessionStorage.getItem("mac_auth_token");
-
-  const authenticated = Boolean(authToken);
-
-  const fetchOrders = async (page = 1) => {
-    if (!authenticated) {
-      setLoading(false);
-      return;
+  const handlePageChange = (newPage) => {
+    if (newPage !== currentPage) {
+      setLoading(true);
+      setError(null);
     }
+    setSearchParams((prev) => {
+      const next = new URLSearchParams(prev);
+      if (newPage <= 1) {
+        next.delete("page");
+      } else {
+        next.set("page", String(newPage));
+      }
+      return next;
+    });
+  };
 
+  const handleFilterChange = (status) => {
+    setActiveFilter(status);
+    handlePageChange(1);
+  };
+
+  const handleRetryLoad = () => {
     setLoading(true);
     setError(null);
-    try {
-      const headers = authToken ? { Authorization: `Bearer ${authToken}` } : {};
-      const res = await axios.get("/api/v1/orders/index/", {
-        params: { page },
-        headers,
-      });
-
-      if (res?.data) {
-        if (Array.isArray(res.data.results)) {
-          setOrders(res.data.results);
-          setTotalCount(res.data.count ?? res.data.results.length);
-        } else if (Array.isArray(res.data)) {
-          setOrders(res.data);
-          setTotalCount(res.data.length);
-        } else {
-          setOrders([]);
-          setTotalCount(0);
-        }
-      }
-    } catch (err) {
-      console.error("Failed to fetch order history:", err);
-      if (err.response?.status === 401) {
-        setError("Your session has expired. Please sign in again.");
-      } else {
-        setError(
-          err.response?.data?.detail ||
-            err.message ||
-            "Could not retrieve orders from the server.",
-        );
-      }
-    } finally {
-      setLoading(false);
-    }
+    setFetchNonce((n) => n + 1);
   };
 
   useEffect(() => {
-    fetchOrders(currentPage);
-  }, [currentPage, authenticated]);
+    let ignore = false;
+    const token =
+      localStorage.getItem("mac_auth_token") ||
+      sessionStorage.getItem("mac_auth_token");
+
+    if (!token) {
+      Promise.resolve().then(() => {
+        if (ignore) return;
+        setLoading(false);
+        setError("Please sign in to view your orders.");
+      });
+      return () => {
+        ignore = true;
+      };
+    }
+
+    apiClient
+      .get(ENDPOINTS.ORDERS, { params: { page: currentPage } })
+      .then((response) => {
+        if (ignore) return;
+        if (response.data && Array.isArray(response.data.results)) {
+          const nextTotal =
+            response.data.count ??
+            response.data.total_count ??
+            response.data.results.length;
+          setOrders(response.data.results);
+          setTotalCount(nextTotal);
+          onSyncOrderTotal?.(nextTotal);
+        } else if (Array.isArray(response.data)) {
+          setOrders(response.data);
+          setTotalCount(response.data.length);
+          onSyncOrderTotal?.(response.data.length);
+        } else {
+          setOrders([]);
+          setTotalCount(0);
+          onSyncOrderTotal?.(0);
+        }
+        setError(null);
+      })
+      .catch((err) => {
+        if (ignore) return;
+        console.error("Failed to load orders:", err);
+        const statusCode = err.response?.status;
+        const isAuthError =
+          statusCode === 401 ||
+          statusCode === 403 ||
+          (statusCode === 400 &&
+            String(err.response?.data?.message || "")
+              .toLowerCase()
+              .includes("token"));
+
+        if (isAuthError) {
+          setError(
+            "Your session has expired or you are not signed in. Please sign in to view your orders."
+          );
+        } else {
+          const rawData = err.response?.data;
+          let errorDetail = null;
+
+          if (rawData && typeof rawData === "object") {
+            errorDetail = rawData.detail || rawData.message;
+          } else if (typeof rawData === "string") {
+            if (
+              rawData.includes("<html") ||
+              rawData.includes("<!doctype") ||
+              rawData.includes("<h1")
+            ) {
+              errorDetail = `Request failed with status code ${statusCode || 500}`;
+            } else {
+              errorDetail = rawData;
+            }
+          }
+
+          if (statusCode === 500) {
+            errorDetail = "Request failed with status code 500";
+          }
+
+          setError(errorDetail || "Unable to retrieve orders. Please try again.");
+        }
+      })
+      .finally(() => {
+        if (!ignore) setLoading(false);
+      });
+
+    return () => {
+      ignore = true;
+    };
+  }, [currentPage, fetchNonce, onSyncOrderTotal]);
+
+
 
   const categoryCounts = useMemo(() => {
     const counts = {
       "All Orders": orders.length,
+      "Awaiting Payment": 0,
       Processing: 0,
+      "On Hold": 0,
+      Overpayment: 0,
       Shipped: 0,
       Delivered: 0,
       Cancelled: 0,
@@ -702,7 +1052,7 @@ function OrdersPanel() {
   const filteredOrders = useMemo(() => {
     return orders.filter((order) => {
       const orderNumber = String(
-        order.order_number || order.id || "",
+        order.order_number ,
       ).toLowerCase();
       const items = order.orderitems || order.items || [];
       const category = getOrderCategory(order);
@@ -721,34 +1071,9 @@ function OrdersPanel() {
     });
   }, [orders, activeFilter, query]);
 
-  const pageSize = 10;
+  const pageSize = 12;
   const totalPages = Math.ceil(totalCount / pageSize) || 1;
-
-  if (!authenticated) {
-    return (
-      <section className="flex-1">
-        <div className={`rounded-xl border p-12 text-center ${theme.card}`}>
-          <Package size={44} className="mx-auto text-[#FFB400]" />
-          <h2 className="mt-4 font-display text-2xl text-white">
-            Sign in to view your orders
-          </h2>
-          <p className={`mx-auto mt-2 max-w-md font-sans text-sm ${theme.muted}`}>
-            Please log in to your account to view past orders, track deliveries,
-            and view price breakdowns.
-          </p>
-          <div className="mt-6 flex justify-center gap-4">
-            <button
-              type="button"
-              onClick={() => navigate("/ready-made")}
-              className="rounded-lg bg-[#FFB400] px-6 py-2.5 font-sans text-sm font-semibold text-[#0F0F0F] transition-colors hover:bg-[#e09e00]"
-            >
-              Browse Collections
-            </button>
-          </div>
-        </div>
-      </section>
-    );
-  }
+ 
 
   return (
     <section className="flex-1">
@@ -787,21 +1112,19 @@ function OrdersPanel() {
             <button
               key={status}
               type="button"
-              onClick={() => setActiveFilter(status)}
+              onClick={() => handleFilterChange(status)}
               aria-pressed={isActive}
-              className={`flex items-center gap-1.5 rounded-full border px-4 py-1.5 font-sans text-xs font-semibold transition-colors duration-150 ${
-                isActive
-                  ? "border-[#FFB400] bg-[#FFB400] text-[#0F0F0F]"
-                  : "border-white/15 text-white/65 hover:border-white/30"
-              }`}
+              className={`flex items-center gap-1.5 rounded-full border px-4 py-1.5 font-sans text-xs font-semibold transition-colors duration-150 ${isActive
+                ? "border-[#FFB400] bg-[#FFB400] text-[#0F0F0F]"
+                : "border-white/15 text-white/65 hover:border-white/30"
+                }`}
             >
               <span>{status}</span>
               <span
-                className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold ${
-                  isActive
-                    ? "bg-[#0F0F0F]/20 text-[#0F0F0F]"
-                    : "bg-white/10 text-white/60"
-                }`}
+                className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold ${isActive
+                  ? "bg-[#0F0F0F]/20 text-[#0F0F0F]"
+                  : "bg-white/10 text-white/60"
+                  }`}
               >
                 {count}
               </span>
@@ -822,13 +1145,22 @@ function OrdersPanel() {
         <div className="mt-6 rounded-xl border border-red-500/20 bg-red-500/10 p-8 text-center">
           <AlertCircle size={32} className="mx-auto text-red-400" />
           <p className="mt-2 font-sans text-sm text-red-300">{error}</p>
-          <button
-            type="button"
-            onClick={() => fetchOrders(currentPage)}
-            className="mt-4 rounded-md bg-red-500/20 px-4 py-2 font-sans text-xs font-semibold text-red-200 hover:bg-red-500/30"
-          >
-            Try Again
-          </button>
+          <div className="mt-4 flex items-center justify-center gap-3">
+            <button
+              type="button"
+              onClick={handleRetryLoad}
+              className="rounded-md bg-red-500/20 px-4 py-2 font-sans text-xs font-semibold text-red-200 hover:bg-red-500/30"
+            >
+              Try Again
+            </button>
+            <button
+              type="button"
+              onClick={() => navigate("/login", { state: { from: "/account/orders" } })}
+              className="rounded-md bg-[#FFB400] px-4 py-2 font-sans text-xs font-semibold text-[#0F0F0F] transition-colors hover:bg-[#e09e00]"
+            >
+              Sign In
+            </button>
+          </div>
         </div>
       ) : (
         <div className="mt-6 space-y-4">
@@ -851,7 +1183,7 @@ function OrdersPanel() {
                 {activeFilter !== "All Orders" && (
                   <button
                     type="button"
-                    onClick={() => setActiveFilter("All Orders")}
+                    onClick={() => handleFilterChange("All Orders")}
                     className="rounded-lg border border-white/20 px-4 py-2 font-sans text-xs font-semibold text-white hover:border-[#FFB400]"
                   >
                     View All Orders
@@ -878,7 +1210,7 @@ function OrdersPanel() {
           <button
             type="button"
             disabled={currentPage <= 1}
-            onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+            onClick={() => handlePageChange(Math.max(1, currentPage - 1))}
             className="flex h-9 w-9 items-center justify-center rounded-md border border-white/15 text-white/70 transition-colors hover:border-[#FFB400] hover:text-[#FFB400] disabled:pointer-events-none disabled:opacity-30"
           >
             <ChevronLeft size={15} />
@@ -887,12 +1219,11 @@ function OrdersPanel() {
             <button
               key={i + 1}
               type="button"
-              onClick={() => setCurrentPage(i + 1)}
-              className={`flex h-9 w-9 items-center justify-center rounded-md border font-semibold ${
-                currentPage === i + 1
-                  ? "border-[#FFB400] bg-[#FFB400] text-[#0F0F0F]"
-                  : "border-white/15 text-white/70 hover:border-[#FFB400] hover:text-[#FFB400]"
-              }`}
+              onClick={() => handlePageChange(i + 1)}
+              className={`flex h-9 w-9 items-center justify-center rounded-md border font-semibold ${currentPage === i + 1
+                ? "border-[#FFB400] bg-[#FFB400] text-[#0F0F0F]"
+                : "border-white/15 text-white/70 hover:border-[#FFB400] hover:text-[#FFB400]"
+                }`}
             >
               {i + 1}
             </button>
@@ -900,7 +1231,7 @@ function OrdersPanel() {
           <button
             type="button"
             disabled={currentPage >= totalPages}
-            onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+            onClick={() => handlePageChange(Math.min(totalPages, currentPage + 1))}
             aria-label="Next page"
             className="flex h-9 w-9 items-center justify-center rounded-md border border-white/15 text-white/70 transition-colors hover:border-[#FFB400] hover:text-[#FFB400] disabled:pointer-events-none disabled:opacity-30"
           >
@@ -915,27 +1246,6 @@ function OrdersPanel() {
 /* ─────────────────────────── Main Page Component ─────────────────────────── */
 
 export default function OrderHistory() {
-  return (
-    <div className={`min-h-screen font-sans antialiased ${theme.page}`}>
-      <main className="mx-auto max-w-7xl px-4 pb-16 pt-6 sm:px-8">
-        <nav
-          aria-label="Breadcrumb"
-          className={`mb-5 flex items-center gap-2 font-sans text-xs ${theme.muted}`}
-        >
-          <Link to="/" className="hover:text-[#FFB400]">
-            Home
-          </Link>
-          <ChevronRight size={12} aria-hidden="true" />
-          <span className="text-white/60">My Account</span>
-          <ChevronRight size={12} aria-hidden="true" />
-          <span className="text-[#FFB400]">Order History</span>
-        </nav>
-
-        <div className="flex flex-col gap-8 lg:flex-row">
-          <AccountSidebar />
-          <OrdersPanel />
-        </div>
-      </main>
-    </div>
-  );
+  const outletContext = useOutletContext() || {};
+  return <OrdersPanel onSyncOrderTotal={outletContext.handleSyncOrderTotal} />;
 }

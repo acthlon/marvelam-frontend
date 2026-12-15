@@ -14,6 +14,8 @@ import OrderHistory from "./pages/order/OrderHistory";
 import { SignUp, Login, ForgotPassword, PasswordReset, VerifyEmail } from "./pages/auth";
 import ScrollToTop from "./components/common/ScrollToTop";
 import CheckOutPage from "./pages/checkout/CheckOutPage";
+import PaymentCallbackPage from "./pages/checkout/PaymentCallbackPage";
+import AccountLayout from "./pages/account/AccountLayout";
 import AccountProfilePage from "./pages/account/AcccountProfilePage"
 import NotFoundPage from "./pages/not-found/NotFoundPage";
 import LegalPage from "./pages/legal/LegalPage";
@@ -46,8 +48,11 @@ function App() {
           <Route path="/fabrics/:slug/:id" element={<FabricsCatalogDetailsPage />} />
           <Route path="/ready-made/:slug/:id" element={<ReadyMadeCatalogDetailsPage />} />
           <Route path="/checkout" element={<CheckOutPage />} />
-          <Route path="/account" element={<AccountProfilePage />} />
-          <Route path="/account/orders" element={<OrderHistory />} />
+          <Route path="/payment/callback" element={<PaymentCallbackPage />} />
+          <Route path="/account" element={<AccountLayout />}>
+            <Route index element={<AccountProfilePage />} />
+            <Route path="orders" element={<OrderHistory />} />
+          </Route>
           <Route path="/terms" element={<LegalPage defaultDoc="terms" />} />
           <Route path="/privacy" element={<LegalPage defaultDoc="privacy" />} />
           <Route path="/support" element={<SupportPage />} />
