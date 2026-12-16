@@ -423,6 +423,14 @@ function OrderCard({ order }) {
   const [isStartingPayment, setIsStartingPayment] = useState(false);
   const [paymentActionError, setPaymentActionError] = useState("");
 
+  useEffect(() => {
+    const handlePageShow = (event) => {
+      if (event.persisted) setIsStartingPayment(false);
+    };
+    window.addEventListener("pageshow", handlePageShow);
+    return () => window.removeEventListener("pageshow", handlePageShow);
+  }, []);
+
   const items = order.orderitems || order.items || [];
   const category = getOrderCategory(order);
 

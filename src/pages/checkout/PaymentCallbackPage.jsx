@@ -158,6 +158,15 @@ export default function PaymentCallbackPage() {
     };
   }, [reference, authenticated]);
 
+  // Reset frozen retry button spinner if browser restores this page from bfcache
+  useEffect(() => {
+    const handlePageShow = (event) => {
+      if (event.persisted) setIsReinitializing(false);
+    };
+    window.addEventListener("pageshow", handlePageShow);
+    return () => window.removeEventListener("pageshow", handlePageShow);
+  }, []);
+
   const rawView = resolveCallbackView({
     reference,
     data: verifyData,
@@ -400,6 +409,37 @@ export default function PaymentCallbackPage() {
                 Order History
               </Link>
             </div>
+
+            {pollExhausted && (
+              <div className="mt-6 border-t border-white/10 pt-5">
+                <p className="font-sans text-xs text-white/55">
+                  Closed the gateway before completing authorization? Only start
+                  a new attempt if you confirmed your bank did not debit you.
+                </p>
+                <button
+                  type="button"
+                  disabled={isReinitializing}
+                  onClick={handleRetryPayment}
+                  className="mt-3 inline-flex items-center justify-center gap-2 rounded-xl border border-amber-400/40 bg-amber-400/10 px-5 py-2.5 font-sans text-xs font-semibold text-amber-200 transition-colors hover:bg-amber-400/20 disabled:opacity-60 cursor-pointer"
+                >
+                  {isReinitializing ? (
+                    <>
+                      <Loader2 size={14} className="animate-spin" />
+                      <span>Checking &amp; Redirecting...</span>
+                    </>
+                  ) : (
+                    <>
+                      <CreditCard size={14} />
+                      <span>
+                        {hasPriorPartialPayment
+                          ? `Not Debited? Pay Remaining Balance (${formatNaira(remaining)})`
+                          : "Not Debited? Start a New Payment"}
+                      </span>
+                    </>
+                  )}
+                </button>
+              </div>
+            )}
           </CallbackStatusCard>
         ) : view === "FAILED" ? (
           <CallbackStatusCard

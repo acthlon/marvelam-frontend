@@ -347,6 +347,20 @@ export default function CheckOutPage() {
     };
   }, [authenticated, applyCheckoutSnapshot]);
 
+  // Recover cleanly from browser Back-Forward Cache (bfcache) when returning
+  // from Paystack via Cancel/Back: clear frozen spinners and re-sync into Mode B.
+  useEffect(() => {
+    const handlePageShow = (event) => {
+      if (!event.persisted) return;
+      setIsSubmitting(false);
+      setModeBPaying(false);
+      loadCheckoutSnapshot({ silent: true });
+      refreshCart?.();
+    };
+    window.addEventListener("pageshow", handlePageShow);
+    return () => window.removeEventListener("pageshow", handlePageShow);
+  }, [loadCheckoutSnapshot, refreshCart]);
+
   // 4. Normalize items from GET /api/v1/checkout/
   const displayItems = useMemo(() => {
     if (!Array.isArray(checkoutItems) || checkoutItems.length === 0) return [];
