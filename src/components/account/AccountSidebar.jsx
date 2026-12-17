@@ -7,6 +7,7 @@ import {
   LogOut,
   Scissors,
 } from "lucide-react";
+import formatNaira from "../../utils/formatNaira";
 import { focusRing } from "../../utils/theme";
 import { NAV_ITEMS } from "./accountUtils";
 
@@ -16,6 +17,7 @@ export default function AccountSidebar({
   isHydrating,
   orderTotal,
   addressCount,
+  walletBalance = null,
   activeTab,
   onSelectTab,
   onAvatarChange,
@@ -99,6 +101,18 @@ export default function AccountSidebar({
                   {isHydrating ? "—" : addressCount}
                 </span>
               </div>
+              <button
+                type="button"
+                onClick={() => onSelectTab("wallet")}
+                className="mt-2 flex w-full items-center justify-between border-t border-white/5 pt-2 text-xs transition-colors hover:text-[#FFB400] cursor-pointer"
+              >
+                <span className="font-medium text-white/70">Wallet Balance</span>
+                <span className="font-semibold text-[#FFB400]">
+                  {isHydrating || walletBalance === null
+                    ? "—"
+                    : formatNaira(walletBalance)}
+                </span>
+              </button>
             </div>
           </div>
 

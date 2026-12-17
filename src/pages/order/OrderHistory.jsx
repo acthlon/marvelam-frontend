@@ -127,7 +127,14 @@ export function getOrderCategory(order) {
     .toUpperCase()
     .trim();
 
-  // 1. Overpayment Category Detection (BE-ADR-001: order is CONFIRMED, never ON_HOLD)
+  // 1. Unclaimed Overpayment Detection (BE-ADR-001 & BE-ADR-008)
+  // Resolved overpayments (CREDITED_TO_WALLET / REFUND_REQUESTED / REFUNDED) move to
+  // their true fulfillment tab (Processing / Shipped / Delivered) with a neutral sticky note.
+  const isResolvedOverpayment =
+    paymentDiscrepancy === "CREDITED_TO_WALLET" ||
+    paymentDiscrepancy === "REFUND_REQUESTED" ||
+    paymentDiscrepancy === "REFUNDED";
+
   const amountPaid = parseFloat(order.amount_paid) || 0;
   const totalAmount =
     parseFloat(order.total_amount) ||
@@ -135,23 +142,21 @@ export function getOrderCategory(order) {
     parseFloat(order.grand_total) ||
     0;
 
-  const isOverpaid =
-    paymentDiscrepancy === "OVERPAID" ||
-    paymentDiscrepancy === "CREDITED_TO_WALLET" ||
-    paymentDiscrepancy === "REFUND_REQUESTED" ||
-    paymentDiscrepancy === "REFUNDED" ||
-    orderStatus === "OVERPAID" ||
-    orderStatus === "OVERPAYMENT" ||
-    orderStatus === "OVER_PAYMENT" ||
-    paymentStatus === "OVERPAID" ||
-    paymentStatus === "OVERPAYMENT" ||
-    order.is_overpaid === true ||
-    parseFloat(order.overpayment_amount) > 0 ||
-    parseFloat(order.extra_payment) > 0 ||
-    parseFloat(order.excess_amount) > 0 ||
-    (amountPaid > totalAmount && totalAmount > 0);
+  const isUnclaimedOverpaid =
+    !isResolvedOverpayment &&
+    (paymentDiscrepancy === "OVERPAID" ||
+      orderStatus === "OVERPAID" ||
+      orderStatus === "OVERPAYMENT" ||
+      orderStatus === "OVER_PAYMENT" ||
+      paymentStatus === "OVERPAID" ||
+      paymentStatus === "OVERPAYMENT" ||
+      order.is_overpaid === true ||
+      parseFloat(order.overpayment_amount) > 0 ||
+      parseFloat(order.extra_payment) > 0 ||
+      parseFloat(order.excess_amount) > 0 ||
+      (amountPaid > totalAmount && totalAmount > 0));
 
-  if (isOverpaid) {
+  if (isUnclaimedOverpaid) {
     return "Overpayment";
   }
 
@@ -411,15 +416,22 @@ function StatusBadge({ category }) {
 
 /* ─────────────────────────── Component: Order Card ─────────────────────────── */
 
-function OrderCard({ order }) {
+function resolveOrderOverpaymentStatus(order = {}) {
+  if (order.overpayment_resolution) return order.overpayment_resolution;
+  const gap = String(order.payment_discrepancy || "").toUpperCase().trim();
+  if (gap === "CREDITED_TO_WALLET") return "WALLET_CREDITED";
+  if (gap === "REFUND_REQUESTED") return "REFUND_REQUESTED";
+  if (gap === "REFUNDED") return "REFUNDED";
+  return null;
+}
+
+function OrderCard({ order, onOverpaymentResolved }) {
   const navigate = useNavigate();
   const [expanded, setExpanded] = useState(false);
   const [showInvoice, setShowInvoice] = useState(false);
-  const [resolutionStatus, setResolutionStatus] = useState(
-    order.overpayment_resolution || null
-  ); // null | 'WALLET_CREDITED' | 'REFUND_REQUESTED'
   const [isProcessingAction, setIsProcessingAction] = useState(false);
   const [actionFeedback, setActionFeedback] = useState(null);
+  const [actionError, setActionError] = useState("");
   const [isStartingPayment, setIsStartingPayment] = useState(false);
   const [paymentActionError, setPaymentActionError] = useState("");
 
@@ -433,6 +445,7 @@ function OrderCard({ order }) {
 
   const items = order.orderitems || order.items || [];
   const category = getOrderCategory(order);
+  const resolutionStatus = resolveOrderOverpaymentStatus(order);
 
   const totalItemCount = items.reduce(
     (sum, i) => sum + (Number(i.quantity) || 1),
@@ -451,14 +464,12 @@ function OrderCard({ order }) {
       return sum + itemTotal;
     }, 0);
 
-  const extraPaymentAmount =
-    parseFloat(order.overpayment_amount) ||
-    parseFloat(order.extra_payment) ||
-    parseFloat(order.excess_amount) ||
-    Math.max(0, (parseFloat(order.amount_paid) || 0) - totalAmount) ||
-    (category === "Overpayment" ? 5000 : 0);
-
-  const { amountPaid, remaining: remainingBalance } = extractPaymentAmounts({
+  const {
+    amountPaid,
+    remaining: remainingBalance,
+    excess: extraPaymentAmount,
+    walletAmountPaid,
+  } = extractPaymentAmounts({
     ...order,
     total_amount: totalAmount,
   });
@@ -493,16 +504,33 @@ function OrderCard({ order }) {
   };
 
   const handleAddToWallet = async () => {
+    if (isProcessingAction || resolutionStatus) return;
+    setActionError("");
+    setActionFeedback(null);
     setIsProcessingAction(true);
     try {
-      const nextStatus = await submitOverpaymentResolution({
+      const result = await submitOverpaymentResolution({
         type: "WALLET",
         orderNumber: order.order_number || order.id,
-        amount: extraPaymentAmount,
       });
-      setResolutionStatus(nextStatus);
+      const credited = result.creditedAmount || extraPaymentAmount;
       setActionFeedback(
-        `Extra payment of ${formatNaira(extraPaymentAmount)} was successfully credited to your Marvelam Atelier Wallet balance.`
+        result.alreadyCredited
+          ? `Surplus of ${formatNaira(credited)} was already credited to your Atelier Wallet.`
+          : `${formatNaira(credited)} credited to your Atelier Wallet. New balance: ${formatNaira(result.walletBalance)}.`
+      );
+      onOverpaymentResolved?.(order.id || order.order_number, {
+        paymentDiscrepancy: result.paymentDiscrepancy || "CREDITED_TO_WALLET",
+        creditedAmount: credited,
+        walletBalance: result.walletBalance,
+        alreadyCredited: result.alreadyCredited,
+      });
+    } catch (err) {
+      setActionError(
+        extractPaymentErrorMessage(
+          err,
+          "Unable to credit your wallet right now. Please try again."
+        )
       );
     } finally {
       setIsProcessingAction(false);
@@ -510,16 +538,27 @@ function OrderCard({ order }) {
   };
 
   const handleRequestRefund = async () => {
+    if (isProcessingAction || resolutionStatus) return;
+    setActionError("");
+    setActionFeedback(null);
     setIsProcessingAction(true);
     try {
-      const nextStatus = await submitOverpaymentResolution({
+      const result = await submitOverpaymentResolution({
         type: "REFUND",
         orderNumber: order.order_number || order.id,
-        amount: extraPaymentAmount,
       });
-      setResolutionStatus(nextStatus);
       setActionFeedback(
-        `Refund request for ${formatNaira(extraPaymentAmount)} has been submitted to accounting. Processing within 24–48 hours.`
+        `Refund request for ${formatNaira(extraPaymentAmount)} has been submitted.`
+      );
+      onOverpaymentResolved?.(order.id || order.order_number, {
+        paymentDiscrepancy: result.paymentDiscrepancy || "REFUND_REQUESTED",
+      });
+    } catch (err) {
+      setActionError(
+        extractPaymentErrorMessage(
+          err,
+          "Unable to submit your refund request right now. Please try again."
+        )
       );
     } finally {
       setIsProcessingAction(false);
@@ -666,9 +705,22 @@ function OrderCard({ order }) {
             <div className="flex items-center gap-2 text-amber-300">
               <CreditCard size={16} className="shrink-0" />
               <p className="font-sans text-xs leading-relaxed">
-                <span className="font-bold">Awaiting Payment:</span> Your order
-                has been saved and is waiting for payment confirmation before
-                fulfillment begins.
+                <span className="font-bold">Awaiting Payment:</span>{" "}
+                {walletAmountPaid > 0 && remainingBalance > 0 ? (
+                  <>
+                    Paid{" "}
+                    <span className="font-semibold text-white">
+                      {formatNaira(walletAmountPaid)}
+                    </span>{" "}
+                    from Wallet &bull; Remaining Balance:{" "}
+                    <span className="font-bold text-amber-200">
+                      {formatNaira(remainingBalance)}
+                    </span>
+                    . Complete payment to start fulfillment.
+                  </>
+                ) : (
+                  "Your order has been saved and is waiting for payment confirmation before fulfillment begins."
+                )}
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2 shrink-0">
@@ -775,7 +827,7 @@ function OrderCard({ order }) {
         </div>
       )}
 
-      {/* ─── Overpayment Resolution Section ─── */}
+      {/* ─── Unclaimed Overpayment Resolution Section ─── */}
       {category === "Overpayment" && (
         <div className="border-t border-emerald-500/20 bg-gradient-to-r from-emerald-950/30 via-[#151515] to-[#151515] px-5 py-4">
           <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
@@ -787,57 +839,104 @@ function OrderCard({ order }) {
                 <p className="font-sans text-xs font-bold uppercase tracking-wider text-emerald-400">
                   Excess Payment Detected
                 </p>
-                <span className="rounded-full bg-emerald-500/20 px-2 py-0.5 text-[10px] font-bold text-emerald-300">
-                  +{formatNaira(extraPaymentAmount)}
-                </span>
+                {extraPaymentAmount > 0 && (
+                  <span className="rounded-full bg-emerald-500/20 px-2 py-0.5 text-[10px] font-bold text-emerald-300">
+                    +{formatNaira(extraPaymentAmount)}
+                  </span>
+                )}
               </div>
               <p className="font-sans text-xs text-white/70">
-                You paid <span className="font-semibold text-white">{formatNaira(totalAmount + extraPaymentAmount)}</span> for this order worth <span className="font-semibold text-white">{formatNaira(totalAmount)}</span>. Select how you would like your surplus of <span className="font-bold text-emerald-400">{formatNaira(extraPaymentAmount)}</span> handled:
+                You paid{" "}
+                <span className="font-semibold text-white">
+                  {formatNaira(amountPaid || totalAmount + extraPaymentAmount)}
+                </span>{" "}
+                for this order worth{" "}
+                <span className="font-semibold text-white">
+                  {formatNaira(totalAmount)}
+                </span>
+                . Select how you would like your surplus of{" "}
+                <span className="font-bold text-emerald-400">
+                  {formatNaira(extraPaymentAmount)}
+                </span>{" "}
+                handled:
               </p>
             </div>
 
             {/* Overpayment Action Buttons */}
-            {!resolutionStatus ? (
-              <div className="flex flex-wrap items-center gap-2 pt-1 md:pt-0">
-                <button
-                  type="button"
-                  disabled={isProcessingAction}
-                  onClick={handleAddToWallet}
-                  className="flex items-center gap-1.5 rounded-lg bg-[#FFB400] px-3.5 py-2 font-sans text-xs font-bold text-[#0F0F0F] shadow-sm transition-all hover:bg-[#FFB400]/90 hover:scale-[1.02] disabled:opacity-50 cursor-pointer"
-                >
-                  <Wallet size={13} />
-                  <span>Add to Wallet Balance</span>
-                </button>
+            <div className="flex flex-wrap items-center gap-2 pt-1 md:pt-0">
+              <button
+                type="button"
+                disabled={isProcessingAction}
+                onClick={handleAddToWallet}
+                className="flex items-center gap-1.5 rounded-lg bg-[#FFB400] px-3.5 py-2 font-sans text-xs font-bold text-[#0F0F0F] shadow-sm transition-all hover:bg-[#FFB400]/90 hover:scale-[1.02] disabled:opacity-50 cursor-pointer"
+              >
+                {isProcessingAction ? (
+                  <>
+                    <Loader2 size={13} className="animate-spin" />
+                    <span>Crediting...</span>
+                  </>
+                ) : (
+                  <>
+                    <Wallet size={13} />
+                    <span>Add to Wallet Balance</span>
+                  </>
+                )}
+              </button>
 
-                <button
-                  type="button"
-                  disabled={isProcessingAction}
-                  onClick={handleRequestRefund}
-                  className="flex items-center gap-1.5 rounded-lg border border-emerald-400/40 bg-emerald-500/10 px-3.5 py-2 font-sans text-xs font-semibold text-emerald-300 transition-all hover:bg-emerald-500/20 hover:border-emerald-400 disabled:opacity-50 cursor-pointer"
-                >
-                  <RotateCcw size={13} />
-                  <span>Request Refund</span>
-                </button>
-              </div>
-            ) : (
-              <div className="inline-flex items-center gap-2 rounded-lg border border-emerald-500/30 bg-emerald-500/15 px-3 py-1.5 text-xs font-semibold text-emerald-300">
-                <CheckCircle2 size={14} />
-                <span>
-                  {resolutionStatus === "WALLET_CREDITED"
-                    ? "Surplus Added to Wallet Balance"
-                    : "Refund Request Pending Approval"}
-                </span>
-              </div>
-            )}
+              <button
+                type="button"
+                disabled={isProcessingAction}
+                onClick={handleRequestRefund}
+                className="flex items-center gap-1.5 rounded-lg border border-white/20 bg-white/5 px-3.5 py-2 font-sans text-xs font-semibold text-white/80 transition-all hover:border-white/35 hover:bg-white/10 disabled:opacity-50 cursor-pointer"
+              >
+                <RotateCcw size={13} />
+                <span>Request Refund</span>
+              </button>
+            </div>
           </div>
 
-          {/* Action Feedback Banner */}
+          {actionError && (
+            <div
+              role="alert"
+              className="mt-3 flex items-start gap-2 rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs text-red-300"
+            >
+              <AlertCircle size={14} className="mt-0.5 shrink-0 text-red-400" />
+              <span>{actionError}</span>
+            </div>
+          )}
+
           {actionFeedback && (
-            <div className="mt-3 flex items-center gap-2 rounded-lg border border-emerald-500/20 bg-emerald-500/10 px-3 py-2 text-xs text-emerald-200 animate-in fade-in">
-              <CheckCircle2 size={14} className="shrink-0 text-emerald-400" />
+            <div className="mt-3 flex items-center gap-2 rounded-lg border border-white/15 bg-white/[0.04] px-3 py-2 text-xs text-white/80">
+              <CheckCircle2 size={14} className="shrink-0 text-white/70" />
               <span>{actionFeedback}</span>
             </div>
           )}
+        </div>
+      )}
+
+      {/* ─── Resolved Overpayment Neutral Sticky Note (BE-ADR-008: faint gray/white, no green) ─── */}
+      {category !== "Overpayment" && resolutionStatus && (
+        <div className="border-t border-white/10 bg-white/[0.03] px-5 py-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-white/60">
+            <div className="flex items-center gap-2">
+              <Wallet size={13} className="shrink-0 text-white/45" />
+              <span>
+                {resolutionStatus === "WALLET_CREDITED"
+                  ? `${extraPaymentAmount > 0 ? `${formatNaira(extraPaymentAmount)} ` : ""}surplus credited to wallet`
+                  : resolutionStatus === "REFUNDED"
+                    ? `${extraPaymentAmount > 0 ? `${formatNaira(extraPaymentAmount)} ` : ""}surplus refunded`
+                    : `${extraPaymentAmount > 0 ? `${formatNaira(extraPaymentAmount)} ` : ""}surplus refund pending`}
+              </span>
+            </div>
+            {resolutionStatus === "WALLET_CREDITED" && (
+              <Link
+                to="/account?tab=wallet"
+                className="font-sans text-[11px] font-medium text-white/75 underline underline-offset-4 transition-colors hover:text-[#FFB400]"
+              >
+                View Wallet
+              </Link>
+            )}
+          </div>
         </div>
       )}
 
@@ -899,7 +998,7 @@ function OrderCard({ order }) {
 }
 
 /* ─────────────────────────── Component: Orders List Panel ─────────────────────────── */
-function OrdersPanel({ onSyncOrderTotal }) {
+function OrdersPanel({ onSyncOrderTotal, onSyncWalletBalance, showToast }) {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
 
@@ -913,6 +1012,26 @@ function OrdersPanel({ onSyncOrderTotal }) {
   const [fetchNonce, setFetchNonce] = useState(0);
   const [activeFilter, setActiveFilter] = useState("All Orders");
   const [query, setQuery] = useState("");
+
+  const handleOverpaymentResolved = (orderKey, resolution = {}) => {
+    const nextDiscrepancy = resolution.paymentDiscrepancy || "CREDITED_TO_WALLET";
+    setOrders((prev) =>
+      prev.map((o) =>
+        (o.id || o.order_number) === orderKey
+          ? { ...o, payment_discrepancy: nextDiscrepancy }
+          : o
+      )
+    );
+    if (typeof resolution.walletBalance === "number" && Number.isFinite(resolution.walletBalance)) {
+      onSyncWalletBalance?.(resolution.walletBalance);
+    }
+    if (nextDiscrepancy === "CREDITED_TO_WALLET") {
+      const msg = resolution.alreadyCredited
+        ? "Surplus was already credited to your Atelier Wallet."
+        : `${formatNaira(resolution.creditedAmount || 0)} credited to your Atelier Wallet.`;
+      showToast?.(msg, "success");
+    }
+  };
 
   const handlePageChange = (newPage) => {
     if (newPage !== currentPage) {
@@ -1174,7 +1293,11 @@ function OrdersPanel({ onSyncOrderTotal }) {
         <div className="mt-6 space-y-4">
           {filteredOrders.length > 0 ? (
             filteredOrders.map((order) => (
-              <OrderCard key={order.id || order.order_number} order={order} />
+              <OrderCard
+                key={order.id || order.order_number}
+                order={order}
+                onOverpaymentResolved={handleOverpaymentResolved}
+              />
             ))
           ) : (
             <div className={`rounded-xl border p-12 text-center ${theme.card}`}>
@@ -1255,5 +1378,11 @@ function OrdersPanel({ onSyncOrderTotal }) {
 
 export default function OrderHistory() {
   const outletContext = useOutletContext() || {};
-  return <OrdersPanel onSyncOrderTotal={outletContext.handleSyncOrderTotal} />;
+  return (
+    <OrdersPanel
+      onSyncOrderTotal={outletContext.handleSyncOrderTotal}
+      onSyncWalletBalance={outletContext.handleSyncWalletBalance}
+      showToast={outletContext.showToast}
+    />
+  );
 }

@@ -80,11 +80,14 @@ export function extractPaymentAmounts(data = {}) {
       ? explicitExcess
       : computedExcess;
 
+  const walletAmountPaid = Math.max(0, parseFloat(data?.wallet_amount_paid) || 0);
+
   return {
     totalAmount,
     amountPaid,
     remaining,
     excess,
+    walletAmountPaid,
     hasPriorPartialPayment: amountPaid > 0 && remaining > 0,
   };
 }
@@ -94,6 +97,26 @@ export function extractPaymentAmounts(data = {}) {
 
 // What this does: Determines whether an order is an unpaid online order eligible for payment completion.
 // In simple English: Checks if an order is waiting at the register (not Cash-on-Delivery and not already paid).
+
+export function isCashOnDeliveryMethod(option) {
+  const key = String(
+    option?.code || option?.display_code || option?.label || ""
+  ).toLowerCase();
+  return key.includes("cash") || key.includes("pod") || key.includes("delivery");
+}
+
+export function isOnlineGatewayMethod(option) {
+  const key = String(
+    option?.code || option?.display_code || option?.label || ""
+  ).toLowerCase();
+  return (
+    option?.is_card === true ||
+    key.includes("paystack") ||
+    key.includes("stripe") ||
+    key.includes("flutterwave") ||
+    key.includes("card")
+  );
+}
 
 export function isOnlineUnpaidOrder(
   order,
@@ -140,7 +163,21 @@ export function extractPaymentErrorMessage(err, fallback = "Unable to contact pa
     return "The request timed out before the server responded. Please try again.";
   }
 
+  const statusCode = err?.response?.status;
+  const contentType = String(err?.response?.headers?.["content-type"] || "").toLowerCase();
   const data = err?.response?.data;
+
+  // Never render raw 5xx payloads, HTML error pages, or Django plain-text DEBUG tracebacks in UI
+  if (statusCode >= 500) {
+    if (data && typeof data === "object" && !Array.isArray(data)) {
+      const safeJsonDetail = data.detail || data.message || data.error;
+      if (typeof safeJsonDetail === "string" && safeJsonDetail.length <= 240) {
+        return safeJsonDetail;
+      }
+    }
+    return fallback;
+  }
+
   if (!data) {
     return err?.message && !err?.response
       ? "Network error while contacting the server. Please check your connection and try again."
@@ -148,10 +185,17 @@ export function extractPaymentErrorMessage(err, fallback = "Unable to contact pa
   }
 
   if (typeof data === "string") {
-    if (data.includes("<html") || data.includes("<!doctype") || data.includes("<h1")) {
-      return fallback;
-    }
-    return data;
+    const trimmed = data.trim();
+    const isRawServerDump =
+      !trimmed ||
+      trimmed.length > 260 ||
+      contentType.includes("text/html") ||
+      trimmed.includes("<html") ||
+      trimmed.includes("<!doctype") ||
+      trimmed.includes("<h1") ||
+      trimmed.includes("Traceback (most recent call last)") ||
+      trimmed.includes("OperationalError at ");
+    return isRawServerDump ? fallback : trimmed;
   }
 
   const unwrap = (val) => (Array.isArray(val) ? val[0] : val);
@@ -212,28 +256,54 @@ export async function reinitializeOrderPayment({ orderId, methodCode = "PAYSTACK
 }
 
 
-// SECTION 5: OVERPAYMENT RESOLUTION HELPER (WALLET / REFUND)
 
-// What this does: Dispatches wallet credit or refund requests for overpaid orders when backend endpoints exist.
-// In simple English: Lets the buyer choose whether extra money goes into store credit or back to their bank.
+// SECTION 5: OVERPAYMENT RESOLUTION HELPER (WALLET CREDIT / REFUND — BE-ADR-008)
 
-export async function submitOverpaymentResolution({ type, orderNumber, amount }) {
-  const isWallet = type === "WALLET";
-  const endpoint = isWallet ? ENDPOINTS.OVERPAYMENT_WALLET : ENDPOINTS.OVERPAYMENT_REFUND;
+// What this does: Dispatches server-authoritative per-order overpayment credit to Wallet
+//                 (never sends a client-computed amount and never fakes success on error).
+// In simple English: Hands the cashier your order number so the server verifies the surplus
+//                    from PostgreSQL and deposits it into your store-credit wallet.
 
-  try {
-    if (endpoint) {
-      await apiClient.post(
-        typeof endpoint === "function" ? endpoint(orderNumber) : endpoint,
-        {
-          order_number: orderNumber,
-          amount,
-        }
-      );
-    }
-  } catch (err) {
-    console.warn("Overpayment resolution endpoint uncommitted, applying client resolution:", err);
+export async function creditOverpaymentToWallet(orderNumber) {
+  if (!orderNumber) {
+    throw new Error("Order number is missing. Please refresh and try again.");
   }
 
-  return isWallet ? "WALLET_CREDITED" : "REFUND_REQUESTED";
+  // Empty JSON body per BE-ADR-008: server strictly computes excess from Payment ledger
+  const response = await apiClient.post(ENDPOINTS.OVERPAYMENT_WALLET(orderNumber), {});
+  const payload = response?.data?.data || response?.data || {};
+
+  return {
+    status: "WALLET_CREDITED",
+    orderNumber: payload.order_number || orderNumber,
+    paymentDiscrepancy: payload.payment_discrepancy || "CREDITED_TO_WALLET",
+    creditedAmount: parseFloat(payload.credited_amount) || 0,
+    walletBalance: parseFloat(payload.wallet_balance) || 0,
+    currency: payload.currency || "NGN",
+    alreadyCredited: Boolean(payload.already_credited),
+  };
+}
+
+export async function submitOverpaymentResolution({ type, orderNumber }) {
+  if (type === "WALLET") {
+    return creditOverpaymentToWallet(orderNumber);
+  }
+
+  if (ENDPOINTS.OVERPAYMENT_REFUND) {
+    const endpoint =
+      typeof ENDPOINTS.OVERPAYMENT_REFUND === "function"
+        ? ENDPOINTS.OVERPAYMENT_REFUND(orderNumber)
+        : ENDPOINTS.OVERPAYMENT_REFUND;
+    const response = await apiClient.post(endpoint, {});
+    const payload = response?.data?.data || response?.data || {};
+    return {
+      status: "REFUND_REQUESTED",
+      orderNumber: payload.order_number || orderNumber,
+      paymentDiscrepancy: payload.payment_discrepancy || "REFUND_REQUESTED",
+    };
+  }
+
+  throw new Error(
+    "Automated bank refunds are being finalized. You can credit your surplus to your Atelier Wallet instantly or contact concierge."
+  );
 }

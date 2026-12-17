@@ -30,6 +30,8 @@ import formatNaira from "../../utils/formatNaira";
 import {
   extractPaymentAmounts,
   extractPaymentErrorMessage,
+  isCashOnDeliveryMethod,
+  isOnlineGatewayMethod,
   isOnlineUnpaidOrder,
   reinitializeOrderPayment,
 } from "../../utils/paymentCallback";
@@ -206,11 +208,15 @@ export default function CheckOutPage() {
   const [paymentMethods, setPaymentMethods] = useState([]);
   const [checkoutItems, setCheckoutItems] = useState([]);
   const [orderSummary, setOrderSummary] = useState({});
+  const [walletBalance, setWalletBalance] = useState(0);
 
   // 3. User selections (delivery & payment start null so buyer picks explicitly)
   const [selectedAddressId, setSelectedAddressId] = useState(null);
   const [selectedDeliveryId, setSelectedDeliveryId] = useState(null);
   const [selectedPaymentId, setSelectedPaymentId] = useState(null);
+  const [useWallet, setUseWallet] = useState(false);
+  const [walletAutoMax, setWalletAutoMax] = useState(true);
+  const [customWalletInput, setCustomWalletInput] = useState("");
 
   const [sectionErrors, setSectionErrors] = useState({});
   const [submitError, setSubmitError] = useState("");
@@ -249,12 +255,24 @@ export default function CheckOutPage() {
     const nextItems = Array.isArray(data.items) ? data.items : [];
     const nextSummary = data.order_summary || {};
     const directPending = data.pending_payment_order  || null;
+    const rawWalletStatus = String(data.wallet_status || "ACTIVE")
+      .toUpperCase()
+      .trim();
+    const nextWalletBalance =
+      rawWalletStatus === "ACTIVE"
+        ? Math.max(0, parseFloat(data.wallet_balance) || 0)
+        : 0;
 
     setAddresses(nextAddresses);
     setDeliveryMethods(nextDeliveryMethods);
     setPaymentMethods(nextPaymentMethods);
     setCheckoutItems(nextItems);
     setOrderSummary(nextSummary);
+    setWalletBalance(nextWalletBalance);
+    if (nextWalletBalance <= 0) {
+      setUseWallet(false);
+      setCustomWalletInput("");
+    }
 
     if (nextItems.length > 0) {
       setPendingUnpaidOrder(null);
@@ -452,6 +470,79 @@ export default function CheckOutPage() {
   );
   const totalDue = Math.max(0, bagPayable + deliveryFee);
 
+  // Live Atelier Wallet split-tender preview (BE-ADR-008: display only; backend enforces exact math)
+  const roundMoney = (val) => Math.round((Number(val) || 0) * 100) / 100;
+  const maxUsableWallet = roundMoney(Math.min(walletBalance, totalDue));
+  const walletInputValue = useWallet
+    ? walletAutoMax
+      ? maxUsableWallet > 0
+        ? maxUsableWallet.toFixed(2)
+        : ""
+      : customWalletInput
+    : "";
+  const rawWalletRequested = useWallet
+    ? walletAutoMax
+      ? maxUsableWallet
+      : parseFloat(customWalletInput)
+    : 0;
+  const appliedWallet =
+    useWallet && Number.isFinite(rawWalletRequested) && rawWalletRequested > 0
+      ? roundMoney(Math.min(rawWalletRequested, maxUsableWallet))
+      : 0;
+  const remainingToPay = roundMoney(Math.max(0, totalDue - appliedWallet));
+  const isFullWalletPayment =
+    useWallet && totalDue > 0 && appliedWallet > 0 && remainingToPay === 0;
+
+  const handleToggleWallet = (checked) => {
+    idempotencyKeyRef.current = null;
+    setSubmitError("");
+    setSectionErrors((prev) => ({ ...prev, payment: undefined }));
+    setUseWallet(checked);
+    if (checked) {
+      setWalletAutoMax(true);
+      setCustomWalletInput(maxUsableWallet > 0 ? maxUsableWallet.toFixed(2) : "");
+      if (selectedPayment && isCashOnDeliveryMethod(selectedPayment)) {
+        setSelectedPaymentId(null);
+      }
+    } else {
+      setWalletAutoMax(true);
+      setCustomWalletInput("");
+    }
+  };
+
+  const handleWalletInputChange = (rawVal) => {
+    idempotencyKeyRef.current = null;
+    setSubmitError("");
+    setSectionErrors((prev) => ({ ...prev, payment: undefined }));
+    setWalletAutoMax(false);
+    setCustomWalletInput(rawVal);
+  };
+
+  const handleUseMaxWallet = () => {
+    idempotencyKeyRef.current = null;
+    setSubmitError("");
+    setSectionErrors((prev) => ({ ...prev, payment: undefined }));
+    setWalletAutoMax(true);
+    setCustomWalletInput(maxUsableWallet > 0 ? maxUsableWallet.toFixed(2) : "");
+  };
+
+  // If 100% Wallet is active and the buyer clicks Paystack or COD, cleanly switch
+  // off Wallet in 1 click so they can save their store credit without extra steps.
+  const handleSelectPaymentMethod = (id) => {
+    idempotencyKeyRef.current = null;
+    if (isFullWalletPayment) {
+      setUseWallet(false);
+      setWalletAutoMax(true);
+      setCustomWalletInput("");
+    }
+    setSelectedPaymentId(id);
+    setSubmitError("");
+    setSectionErrors((prev) => ({
+      ...prev,
+      payment: undefined,
+    }));
+  };
+
   const currentStep = orderResult ? 2 : 1;
 
   // 7. Real Backend Address CRUD Handlers
@@ -543,8 +634,32 @@ export default function CheckOutPage() {
     if (!selectedDelivery) {
       nextErrors.delivery = "Please select a delivery method.";
     }
-    if (!selectedPayment) {
-      nextErrors.payment = "Please select a payment method.";
+    if (useWallet) {
+      const enteredAmount = walletAutoMax
+        ? maxUsableWallet
+        : parseFloat(customWalletInput);
+      if (!Number.isFinite(enteredAmount) || enteredAmount <= 0) {
+        nextErrors.payment =
+          "Enter a valid wallet amount greater than ₦0, or turn off wallet payment.";
+      } else if (enteredAmount > walletBalance) {
+        nextErrors.payment = `Wallet amount cannot exceed your available balance (${formatNaira(walletBalance)}).`;
+      } else if (enteredAmount > totalDue) {
+        nextErrors.payment = `Wallet amount cannot exceed your order total (${formatNaira(totalDue)}).`;
+      }
+    }
+
+    if (!isFullWalletPayment) {
+      if (!selectedPayment) {
+        nextErrors.payment =
+          nextErrors.payment ||
+          (useWallet && appliedWallet > 0
+            ? "Please select an online payment method to settle the remaining balance."
+            : "Please select a payment method.");
+      } else if (useWallet && appliedWallet > 0 && isCashOnDeliveryMethod(selectedPayment)) {
+        nextErrors.payment =
+          nextErrors.payment ||
+          "Cash on Delivery cannot be combined with partial wallet payments. Please select an online gateway.";
+      }
     }
 
     if (Object.keys(nextErrors).length > 0) {
@@ -571,8 +686,13 @@ export default function CheckOutPage() {
     const payload = {
       delivery_address_id: selectedAddress.id,
       delivery_method_id: selectedDelivery.id,
-      payment_method_id: selectedPayment.id,
       idempotency_key: idempotencyKeyRef.current,
+      ...(!isFullWalletPayment && selectedPayment
+        ? { payment_method_id: selectedPayment.id }
+        : {}),
+      ...(useWallet && appliedWallet > 0
+        ? { wallet_amount_to_use: appliedWallet.toFixed(2) }
+        : {}),
     };
 
     for (let attempt = 1; attempt <= PLACE_ORDER_MAX_ATTEMPTS; attempt += 1) {
@@ -587,44 +707,59 @@ export default function CheckOutPage() {
 
         const resData = response?.data?.data || response?.data || {};
 
-        // Branch A: Paystack / Gateway Redirect
+        // Branch A: Online Gateway Redirect (full gateway or split Wallet + gateway)
         if (resData.authorization_url) {
           window.location.assign(resData.authorization_url);
           return;
         }
 
-        // Guard: gateway order created without redirect URL must not render COD confirmation
-        const paymentCode = String(selectedPayment.code || "").toLowerCase();
-        const isOnlinePayment =
-          paymentCode.includes("paystack") || paymentCode.includes("card");
-        if (isOnlinePayment || resData.status === "CREATED") {
+        // Branch B: 100% Atelier Wallet Instant Confirmation (BE-ADR-008)
+        const resStatus = String(resData.status || "").toUpperCase();
+        const resPaymentStatus = String(resData.payment_status || "").toUpperCase();
+        const isWalletConfirmed =
+          resStatus === "CONFIRMED" && resPaymentStatus === "SUCCESSFUL";
+
+        // Guard: online gateway order created without redirect URL must not render confirmation
+        const isOnlinePaymentSelected =
+          !isWalletConfirmed &&
+          selectedPayment &&
+          isOnlineGatewayMethod(selectedPayment);
+        if (!isWalletConfirmed && (isOnlinePaymentSelected || resStatus === "CREATED")) {
           setIsSubmitting(false);
           setSubmitError(
-            "Payment gateway link could not be generated. Please try again or choose Cash on Delivery."
+            "Payment gateway link could not be generated. Please try again or choose another payment method."
           );
           window.scrollTo({ top: 0, behavior: "smooth" });
           return;
         }
 
-        // Branch B: Cash on Delivery / Immediate Order Confirmation
+        // Branch C: Immediate Order Confirmation (100% Wallet or Cash on Delivery)
         idempotencyKeyRef.current = null;
         setOrderResult({
           orderId:
             resData.order_number || resData.order_id || resData.id || "Confirmed",
-          message: resData.message || "",
+          trackingId:
+            resData.tracking_id || resData.order_number || resData.order_id || "",
+          message:
+            resData.message ||
+            (isWalletConfirmed
+              ? "Order placed and paid in full using your Atelier Wallet balance."
+              : ""),
           dateCreated: resData.date_created || "",
-          paymentStatus: resData.payment_status || "PENDING",
+          paymentStatus: resData.payment_status || (isWalletConfirmed ? "SUCCESSFUL" : "PENDING"),
+          isPaid: isWalletConfirmed,
           ...selectedAddress,
           deliveryMethodLabel:
             selectedDelivery.name_display ||
             selectedDelivery.label ||
             selectedDelivery.name ||
             "Delivery",
-          paymentMethodLabel:
-            selectedPayment.display_code ||
-            selectedPayment.label ||
-            selectedPayment.code ||
-            "Cash on Delivery",
+          paymentMethodLabel: isWalletConfirmed
+            ? "Atelier Wallet"
+            : selectedPayment?.display_code ||
+              selectedPayment?.label ||
+              selectedPayment?.code ||
+              "Cash on Delivery",
           items: displayItems,
           total: totalDue,
         });
@@ -662,12 +797,14 @@ export default function CheckOutPage() {
             return;
           }
 
-          setSubmitError(
-            extractServerMessage(
-              err,
-              "Unable to place your order right now. Please try again."
-            )
+          const errMsg = extractServerMessage(
+            err,
+            "Unable to place your order right now. Please try again."
           );
+          if (useWallet || errMsg.toLowerCase().includes("wallet")) {
+            loadCheckoutSnapshot({ silent: true });
+          }
+          setSubmitError(errMsg);
           window.scrollTo({ top: 0, behavior: "smooth" });
           return;
         }
@@ -981,6 +1118,8 @@ export default function CheckOutPage() {
               deliveryFee={deliveryFee}
               hasDeliverySelected={Boolean(selectedDelivery)}
               total={totalDue}
+              appliedWallet={appliedWallet}
+              remainingToPay={remainingToPay}
             />
 
             <div className="mb-6 flex flex-wrap items-end justify-between gap-2">
@@ -1060,16 +1199,18 @@ export default function CheckOutPage() {
                 <PaymentMethodSection
                   methods={paymentMethods}
                   selectedId={selectedPaymentId}
-                  onSelect={(id) => {
-                    idempotencyKeyRef.current = null;
-                    setSelectedPaymentId(id);
-                    setSubmitError("");
-                    setSectionErrors((prev) => ({
-                      ...prev,
-                      payment: undefined,
-                    }));
-                  }}
+                  onSelect={handleSelectPaymentMethod}
                   error={sectionErrors.payment}
+                  walletBalance={walletBalance}
+                  useWallet={useWallet}
+                  walletInput={walletInputValue}
+                  appliedWallet={appliedWallet}
+                  maxUsableWallet={maxUsableWallet}
+                  isFullWalletPayment={isFullWalletPayment}
+                  remainingToPay={remainingToPay}
+                  onToggleWallet={handleToggleWallet}
+                  onWalletInputChange={handleWalletInputChange}
+                  onUseMaxWallet={handleUseMaxWallet}
                 />
 
                 <ReviewItemsSection
@@ -1087,6 +1228,9 @@ export default function CheckOutPage() {
                   deliveryFee={deliveryFee}
                   hasDeliverySelected={Boolean(selectedDelivery)}
                   total={totalDue}
+                  appliedWallet={appliedWallet}
+                  remainingToPay={remainingToPay}
+                  isFullWalletPayment={isFullWalletPayment}
                   onPlaceOrder={handlePlaceOrder}
                   isSubmitting={isSubmitting}
                   disabled={hasStockIssues}
@@ -1102,6 +1246,9 @@ export default function CheckOutPage() {
       {!orderResult && !checkoutLoading && !checkoutError && displayItems.length > 0 && (
         <MobileStickyCheckoutBar
           total={totalDue}
+          appliedWallet={appliedWallet}
+          remainingToPay={remainingToPay}
+          isFullWalletPayment={isFullWalletPayment}
           onPlaceOrder={handlePlaceOrder}
           isSubmitting={isSubmitting}
           disabled={hasStockIssues}

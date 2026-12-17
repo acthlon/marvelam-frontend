@@ -43,6 +43,9 @@ export const ENDPOINTS = {
     PLACE_ORDER: "api/v1/orders/place-order/",
     PAYMENT_VERIFY: "api/v1/payments/verify/",
     PAYMENT_REINITIALIZE: (orderId) => `api/v1/payments/${orderId}/initialize/`,
+    WALLET: "api/v1/payments/wallet/",
+    OVERPAYMENT_WALLET: (orderNumber) =>
+        `api/v1/payments/overpayment/${encodeURIComponent(orderNumber)}/credit-wallet/`,
 };
 
 

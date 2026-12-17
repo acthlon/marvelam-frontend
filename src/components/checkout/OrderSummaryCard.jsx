@@ -11,7 +11,11 @@ function SummaryTotals({
   deliveryFee,
   hasDeliverySelected = false,
   total,
+  appliedWallet = 0,
+  remainingToPay = total,
 }) {
+  const hasWalletApplied = appliedWallet > 0;
+
   return (
     <>
       <div className="mt-4 space-y-3 font-sans text-sm text-white/70">
@@ -41,13 +45,40 @@ function SummaryTotals({
         </div>
       </div>
 
-      <div className="mt-4 flex items-center justify-between border-t border-white/10 pt-4">
-        <span className="font-sans text-sm font-semibold text-white">
-          Total
-        </span>
-        <span className="font-display text-2xl text-[#F9FAFB]">
-          {formatNaira(total)}
-        </span>
+      <div className="mt-4 space-y-2.5 border-t border-white/10 pt-4">
+        <div className="flex items-center justify-between">
+          <span className="font-sans text-sm font-semibold text-white">
+            {hasWalletApplied ? "Order Total" : "Total"}
+          </span>
+          <span
+            className={
+              hasWalletApplied
+                ? "font-sans text-sm font-semibold text-white/90"
+                : "font-display text-2xl text-[#F9FAFB]"
+            }
+          >
+            {formatNaira(total)}
+          </span>
+        </div>
+
+        {hasWalletApplied && (
+          <>
+            <div className="flex items-center justify-between font-sans text-sm">
+              <span className="text-white/70">Atelier Wallet Applied</span>
+              <span className="font-semibold text-[#FFB400]">
+                -{formatNaira(appliedWallet)}
+              </span>
+            </div>
+            <div className="flex items-center justify-between border-t border-white/10 pt-2.5">
+              <span className="font-sans text-sm font-semibold text-white">
+                {remainingToPay === 0 ? "Remaining to Pay" : "Pay Now"}
+              </span>
+              <span className="font-display text-2xl text-[#F9FAFB]">
+                {formatNaira(remainingToPay)}
+              </span>
+            </div>
+          </>
+        )}
       </div>
 
       {bagDiscount > 0 && (
@@ -70,6 +101,8 @@ export function MobileOrderSummaryAccordion({
   deliveryFee,
   hasDeliverySelected = false,
   total,
+  appliedWallet = 0,
+  remainingToPay = total,
 }) {
   const [isOpen, setIsOpen] = useState(false);
 
@@ -90,7 +123,7 @@ export function MobileOrderSummaryAccordion({
           {isOpen ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
         </span>
         <span className="font-display text-lg font-bold text-white">
-          {formatNaira(total)}
+          {formatNaira(appliedWallet > 0 ? remainingToPay : total)}
         </span>
       </button>
 
@@ -103,6 +136,8 @@ export function MobileOrderSummaryAccordion({
             deliveryFee={deliveryFee}
             hasDeliverySelected={hasDeliverySelected}
             total={total}
+            appliedWallet={appliedWallet}
+            remainingToPay={remainingToPay}
           />
         </div>
       )}
@@ -112,19 +147,29 @@ export function MobileOrderSummaryAccordion({
 
 export function MobileStickyCheckoutBar({
   total,
+  appliedWallet = 0,
+  remainingToPay = total,
+  isFullWalletPayment = false,
   onPlaceOrder,
   isSubmitting,
   disabled,
 }) {
+  const hasWalletApplied = appliedWallet > 0;
+  const displayDue = hasWalletApplied ? remainingToPay : total;
+
   return (
     <div className="fixed inset-x-0 bottom-0 z-40 border-t border-white/10 bg-[#0F0F0F]/95 px-4 py-3 backdrop-blur-md lg:hidden">
       <div className="mx-auto flex max-w-7xl items-center justify-between gap-4">
         <div>
           <p className="font-sans text-[10px] uppercase tracking-wider text-white/50">
-            Total
+            {isFullWalletPayment
+              ? "Paid via Wallet"
+              : hasWalletApplied
+                ? "Remaining Due"
+                : "Total"}
           </p>
           <p className="font-display text-xl font-bold text-white">
-            {formatNaira(total)}
+            {isFullWalletPayment ? formatNaira(appliedWallet) : formatNaira(displayDue)}
           </p>
         </div>
 
@@ -141,7 +186,8 @@ export function MobileStickyCheckoutBar({
             </>
           ) : (
             <>
-              Place Order <ChevronRight size={15} />
+              {isFullWalletPayment ? "Pay with Wallet" : "Place Order"}{" "}
+              <ChevronRight size={15} />
             </>
           )}
         </button>
@@ -157,6 +203,9 @@ export default function OrderSummaryCard({
   deliveryFee,
   hasDeliverySelected = false,
   total,
+  appliedWallet = 0,
+  remainingToPay = total,
+  isFullWalletPayment = false,
   onPlaceOrder,
   isSubmitting = false,
   disabled = false,
@@ -175,6 +224,8 @@ export default function OrderSummaryCard({
         deliveryFee={deliveryFee}
         hasDeliverySelected={hasDeliverySelected}
         total={total}
+        appliedWallet={appliedWallet}
+        remainingToPay={remainingToPay}
       />
 
       {errorMessage && (
@@ -199,7 +250,12 @@ export default function OrderSummaryCard({
           </span>
         ) : (
           <>
-            Place Order <ChevronRight size={16} />
+            {isFullWalletPayment
+              ? `Pay ${formatNaira(appliedWallet)} with Wallet`
+              : appliedWallet > 0
+                ? `Place Order • Pay ${formatNaira(remainingToPay)}`
+                : "Place Order"}{" "}
+            <ChevronRight size={16} />
           </>
         )}
       </button>

@@ -8,6 +8,7 @@ import {
   Scissors,
   Shield,
   User,
+  Wallet,
 } from "lucide-react";
 import { API_BASE_URL } from "../../utils/client";
 
@@ -41,6 +42,7 @@ export const ADDRESS_TYPES = [
 
 export const NAV_ITEMS = [
   { id: "orders", label: "Orders", icon: Package, link: "/account/orders" },
+  { id: "wallet", label: "My Wallet", icon: Wallet },
   { id: "profile", label: "Personal Details", icon: User },
   // { id: "measurements", label: "Bespoke Measurements", icon: Scissors, badge: "Atelier" },
   { id: "addresses", label: "Saved Addresses", icon: MapPin },
@@ -112,6 +114,7 @@ export function extractDrfErrors(
   err,
   fallback = "Request failed. Please check your input and try again."
 ) {
+  const statusCode = err?.response?.status;
   const data = err?.response?.data;
   const fieldErrors = {};
   let generalError = fallback;
@@ -124,11 +127,16 @@ export function extractDrfErrors(
   }
 
   if (typeof data === "string") {
-    const looksLikeHtml = data.includes("<html") || data.includes("<!doctype");
+    const trimmed = data.trim();
+    const isRawDump =
+      statusCode >= 500 ||
+      trimmed.length > 260 ||
+      trimmed.includes("<html") ||
+      trimmed.includes("<!doctype") ||
+      trimmed.includes("Traceback (most recent call last)") ||
+      trimmed.includes("OperationalError at ");
     return {
-      generalError: looksLikeHtml
-        ? `Server error (${err?.response?.status || 500}). Please try again.`
-        : data,
+      generalError: isRawDump ? fallback : trimmed,
       fieldErrors,
     };
   }

@@ -11,6 +11,7 @@ import MeasurementsSection from "../../components/account/MeasurementsSection";
 import PreferencesSection from "../../components/account/PreferencesSection";
 import ProfileDetailsSection from "../../components/account/ProfileDetailsSection";
 import SecuritySection from "../../components/account/SecuritySection";
+import WalletSection from "../../components/account/WalletSection";
 import {
   DEFAULT_MEASUREMENT_PROFILES,
   readScopedJson,
@@ -32,11 +33,13 @@ export default function AccountProfilePage() {
     addresses,
     setAddresses,
     orderStats,
+    walletBalance,
     handleAvatarChange,
     handleClearAvatarPreview,
     handleProfileSaved,
     handleRefreshAddresses,
     handleLogout,
+    handleSyncWalletBalance,
     showToast,
   } = useOutletContext();
 
@@ -63,6 +66,13 @@ export default function AccountProfilePage() {
         activeTab={activeTab}
         onSelectTab={setActiveTab}
       />
+
+      {activeTab === "wallet" && (
+        <WalletSection
+          initialBalance={walletBalance}
+          onSyncWalletBalance={handleSyncWalletBalance}
+        />
+      )}
 
       {activeTab === "profile" && (
         <ProfileDetailsSection

@@ -14,6 +14,7 @@ import { Link } from "react-router";
 import formatNaira from "../../utils/formatNaira";
 import {
   extractPaymentAmounts,
+  extractPaymentErrorMessage,
   submitOverpaymentResolution,
 } from "../../utils/paymentCallback";
 
@@ -54,21 +55,39 @@ export default function DiscrepancyCallbackView({
   );
   const [isProcessingResolution, setIsProcessingResolution] = useState(false);
   const [resolutionFeedback, setResolutionFeedback] = useState("");
+  const [resolutionError, setResolutionError] = useState("");
 
   const handleResolution = async (type) => {
     if (isProcessingResolution || resolutionStatus) return;
+    setResolutionError("");
+    setResolutionFeedback("");
     setIsProcessingResolution(true);
     try {
-      const nextStatus = await submitOverpaymentResolution({
+      const result = await submitOverpaymentResolution({
         type,
         orderNumber,
-        amount: excess,
       });
-      setResolutionStatus(nextStatus);
-      setResolutionFeedback(
-        type === "WALLET"
-          ? `Extra payment of ${formatNaira(excess)} was successfully credited to your Marvelam Atelier Wallet balance.`
-          : `Refund request for ${formatNaira(excess)} has been submitted to accounting. Processing within 24–48 hours.`
+      setResolutionStatus(result.status);
+      if (type === "WALLET") {
+        const credited = result.creditedAmount || excess;
+        setResolutionFeedback(
+          result.alreadyCredited
+            ? `Your surplus of ${formatNaira(credited)} was already credited to your Atelier Wallet (Balance: ${formatNaira(result.walletBalance)}).`
+            : `${formatNaira(credited)} was successfully credited to your Atelier Wallet. Updated balance: ${formatNaira(result.walletBalance)}.`
+        );
+      } else {
+        setResolutionFeedback(
+          `Refund request for ${formatNaira(excess)} has been submitted.`
+        );
+      }
+    } catch (err) {
+      setResolutionError(
+        extractPaymentErrorMessage(
+          err,
+          type === "WALLET"
+            ? "Unable to credit your wallet right now. Please try again."
+            : "Unable to submit your refund request right now. Please try again."
+        )
       );
     } finally {
       setIsProcessingResolution(false);
@@ -248,8 +267,17 @@ export default function DiscrepancyCallbackView({
                 onClick={() => handleResolution("WALLET")}
                 className="flex items-center gap-1.5 rounded-lg bg-[#FFB400] px-3.5 py-2 font-sans text-xs font-bold text-[#0F0F0F] transition-all hover:bg-[#FFB400]/90 disabled:opacity-50 cursor-pointer"
               >
-                <Wallet size={13} />
-                <span>Add to Wallet Balance</span>
+                {isProcessingResolution ? (
+                  <>
+                    <Loader2 size={13} className="animate-spin" />
+                    <span>Processing...</span>
+                  </>
+                ) : (
+                  <>
+                    <Wallet size={13} />
+                    <span>Add to Wallet Balance</span>
+                  </>
+                )}
               </button>
 
               <button
@@ -274,10 +302,30 @@ export default function DiscrepancyCallbackView({
           )}
         </div>
 
+        {resolutionError && (
+          <div
+            role="alert"
+            className="mt-3 flex items-start gap-2 rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs text-red-300"
+          >
+            <AlertCircle size={14} className="mt-0.5 shrink-0 text-red-400" />
+            <span>{resolutionError}</span>
+          </div>
+        )}
+
         {resolutionFeedback && (
-          <div className="mt-3 flex items-center gap-2 rounded-lg border border-emerald-500/20 bg-emerald-500/10 px-3 py-2 text-xs text-emerald-200">
-            <CheckCircle2 size={14} className="shrink-0 text-emerald-400" />
-            <span>{resolutionFeedback}</span>
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-white/15 bg-white/[0.04] px-3 py-2 text-xs text-white/80">
+            <div className="flex items-center gap-2">
+              <CheckCircle2 size={14} className="shrink-0 text-white/70" />
+              <span>{resolutionFeedback}</span>
+            </div>
+            {resolutionStatus === "WALLET_CREDITED" && (
+              <Link
+                to="/account?tab=wallet"
+                className="font-sans text-[11px] font-semibold text-[#FFB400] hover:underline"
+              >
+                View Wallet
+              </Link>
+            )}
           </div>
         )}
       </div>

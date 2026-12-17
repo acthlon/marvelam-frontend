@@ -30,6 +30,7 @@ import { focusRing, theme } from "../../utils/theme";
 // In simple English: Tells the breadcrumb and sidebar which room inside the account area is active.
 
 const VALID_TABS = new Set([
+  "wallet",
   "profile",
   "measurements",
   "addresses",
@@ -39,6 +40,7 @@ const VALID_TABS = new Set([
 
 const TAB_LABELS = {
   orders: "Order History",
+  wallet: "My Wallet",
   profile: "Personal Profile",
   measurements: "Bespoke Measurements",
   addresses: "Saved Addresses",
@@ -121,6 +123,7 @@ export default function AccountLayout() {
     completed: 0,
     inTransit: 0,
   });
+  const [walletBalance, setWalletBalance] = useState(null);
 
   const showToast = useCallback((text, type = "success") => {
     setToastMessage({ text, type });
@@ -163,10 +166,11 @@ export default function AccountLayout() {
     const activeUserId = getUserId();
     if (!isAuthenticated() || !activeUserId) return;
 
-    const [profileRes, addressesRes, ordersRes] = await Promise.allSettled([
+    const [profileRes, addressesRes, ordersRes, walletRes] = await Promise.allSettled([
       apiClient.get(ENDPOINTS.USER_PROFILE(activeUserId)),
       fetchAddressesFromBackend(),
       apiClient.get(ENDPOINTS.ORDERS),
+      apiClient.get(ENDPOINTS.WALLET),
     ]);
 
     let failedCount = 0;
@@ -218,6 +222,11 @@ export default function AccountLayout() {
       setOrderStats({ total, completed, inTransit });
     } else {
       failedCount += 1;
+    }
+
+    if (walletRes.status === "fulfilled") {
+      const walletPayload = walletRes.value?.data?.data || walletRes.value?.data || {};
+      setWalletBalance(Math.max(0, parseFloat(walletPayload.balance) || 0));
     }
 
     if (failedCount === 3 && !resolvedError) {
@@ -321,6 +330,13 @@ export default function AccountLayout() {
     }
   }, []);
 
+  const handleSyncWalletBalance = useCallback((nextBalance) => {
+    if (typeof nextBalance === "number" && Number.isFinite(nextBalance)) {
+      const safeBalance = Math.max(0, nextBalance);
+      setWalletBalance((prev) => (prev === safeBalance ? prev : safeBalance));
+    }
+  }, []);
+
   const outletContext = useMemo(
     () => ({
       userId,
@@ -336,12 +352,14 @@ export default function AccountLayout() {
       addresses,
       setAddresses,
       orderStats,
+      walletBalance,
       handleAvatarChange,
       handleClearAvatarPreview,
       handleProfileSaved,
       handleRefreshAddresses,
       handleLogout,
       handleSyncOrderTotal,
+      handleSyncWalletBalance,
       showToast,
     }),
     [
@@ -355,12 +373,14 @@ export default function AccountLayout() {
       isHydrating,
       addresses,
       orderStats,
+      walletBalance,
       handleAvatarChange,
       handleClearAvatarPreview,
       handleProfileSaved,
       handleRefreshAddresses,
       handleLogout,
       handleSyncOrderTotal,
+      handleSyncWalletBalance,
       showToast,
     ]
   );
@@ -431,6 +451,7 @@ export default function AccountLayout() {
             isHydrating={isHydrating}
             orderTotal={orderStats.total}
             addressCount={addresses.length}
+            walletBalance={walletBalance}
             activeTab={activeTab}
             onSelectTab={setActiveTab}
             onAvatarChange={handleAvatarChange}
