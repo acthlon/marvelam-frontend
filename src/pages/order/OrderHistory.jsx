@@ -1203,10 +1203,10 @@ function OrdersPanel({ onSyncOrderTotal, onSyncWalletBalance, showToast }) {
  
 
   return (
-    <section className="flex-1">
+    <section className="min-w-0 flex-1">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="font-display text-3xl text-[#F9FAFB]">Order History</h1>
+          <h2 className="font-display text-3xl text-[#F9FAFB]">Order History</h2>
           <p className={`mt-1 font-sans text-sm ${theme.muted}`}>
             Track past orders, view invoices, and manage purchases ({totalCount}{" "}
             recorded)

@@ -8,12 +8,16 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, Outlet, useLocation, useNavigate } from "react-router";
 import { AlertCircle, CheckCircle2, ChevronRight, RefreshCw } from "lucide-react";
 
-import AccountSidebar from "../../components/account/AccountSidebar";
+import AccountHeroHeader from "../../components/account/AccountHeroHeader";
+import AccountSidebar, {
+  AtelierConciergeCard,
+} from "../../components/account/AccountSidebar";
 import {
   createEmptyProfile,
   extractDrfErrors,
   mapProfileFromApi,
   MAX_AVATAR_BYTES,
+  NAV_ITEMS,
 } from "../../components/account/accountUtils";
 import apiClient, {
   ENDPOINTS,
@@ -60,6 +64,9 @@ export default function AccountLayout() {
   const location = useLocation();
   const toastTimerRef = useRef(null);
   const previewBlobUrlRef = useRef(null);
+  const mobilePillsAnchorRef = useRef(null);
+  const pendingMobileScrollRef = useRef(false);
+  const [mobileScrollNonce, setMobileScrollNonce] = useState(0);
 
   const isOrdersRoute = location.pathname.startsWith("/account/orders");
 
@@ -95,14 +102,72 @@ export default function AccountLayout() {
   }, [isOrdersRoute, location.search]);
 
   const setActiveTab = useCallback(
-    (tabId) => {
+    (tabId, { skipScrollReset = false } = {}) => {
+      const navState = skipScrollReset ? { skipScrollReset: true } : undefined;
+      if (tabId === "orders") {
+        navigate("/account/orders", { state: navState });
+        return;
+      }
       navigate(
         { pathname: "/account", search: `?tab=${encodeURIComponent(tabId)}` },
-        { replace: !isOrdersRoute }
+        { replace: !isOrdersRoute, state: navState }
       );
     },
     [isOrdersRoute, navigate]
   );
+
+  // Triggered when a mobile user chooses any section from the top Account Menu dropdown:
+  // switches section without jumping to y=0, then scrolls smoothly to where the page starts.
+  const handleMobileDropdownNavigate = useCallback(
+    (tabId) => {
+      pendingMobileScrollRef.current = true;
+      setMobileScrollNonce((n) => n + 1);
+      setActiveTab(tabId, { skipScrollReset: true });
+    },
+    [setActiveTab]
+  );
+
+  useEffect(() => {
+    const pillList = mobilePillsAnchorRef.current;
+    const isMobileViewport =
+      typeof window !== "undefined" &&
+      window.matchMedia("(max-width: 1023px)").matches;
+
+    if (isMobileViewport && pillList) {
+      const activePill = pillList.querySelector('[data-active="true"]');
+      if (activePill) {
+        const targetLeft =
+          activePill.offsetLeft - pillList.clientWidth / 2 + activePill.clientWidth / 2;
+        pillList.scrollTo({
+          left: Math.max(0, targetLeft),
+          behavior: "smooth",
+        });
+      }
+    }
+
+    if (!pendingMobileScrollRef.current) return;
+    pendingMobileScrollRef.current = false;
+
+    let innerRaf = 0;
+    const outerRaf = requestAnimationFrame(() => {
+      innerRaf = requestAnimationFrame(() => {
+        const target = mobilePillsAnchorRef.current;
+        if (!target) return;
+        const headerHeight =
+          document.querySelector("header")?.getBoundingClientRect().height || 0;
+        const targetTop = Math.max(
+          0,
+          window.scrollY + target.getBoundingClientRect().top - headerHeight - 16
+        );
+        window.scrollTo({ top: targetTop, behavior: "smooth" });
+      });
+    });
+
+    return () => {
+      cancelAnimationFrame(outerRaf);
+      if (innerRaf) cancelAnimationFrame(innerRaf);
+    };
+  }, [activeTab, mobileScrollNonce]);
 
   // 2. Shared hydrated state kept alive in RAM across /account and /account/orders
   const [isHydrating, setIsHydrating] = useState(authenticated);
@@ -445,7 +510,7 @@ export default function AccountLayout() {
           </div>
         )}
 
-        <div className="flex flex-col gap-8 lg:flex-row">
+        <div className="flex flex-col gap-6 lg:flex-row lg:gap-8">
           <AccountSidebar
             personalInfo={personalInfo}
             isHydrating={isHydrating}
@@ -454,11 +519,75 @@ export default function AccountLayout() {
             walletBalance={walletBalance}
             activeTab={activeTab}
             onSelectTab={setActiveTab}
+            onDropdownNavigate={handleMobileDropdownNavigate}
             onAvatarChange={handleAvatarChange}
             onLogout={handleLogout}
           />
 
-          <Outlet context={outletContext} />
+          {/* ============================================================================ */}
+          {/* SECTION 5: WELCOME HEADER, SHARED MOBILE PILL TABS & ACTIVE ACCOUNT OUTLET   */}
+          {/* ============================================================================ */}
+          {/* What this does: Renders the shared Welcome box above the mobile horizontal   */}
+          {/* pill bar (< 1024px) so the pills sit directly over <Outlet /> across both    */}
+          {/* /account and /account/orders without shifting vertically on tab switches.    */}
+          {/* In simple English: Like a fixed welcome signboard above a row of folder tabs */}
+          {/* sitting right over the open folder — tapping a tab just flips the page below.*/}
+          <div className="min-w-0 flex-1">
+            <AccountHeroHeader
+              firstName={personalInfo.firstName}
+              isHydrating={isHydrating}
+            />
+
+            <nav
+              ref={mobilePillsAnchorRef}
+              aria-label="Mobile Account Sections"
+              className="relative mb-6 flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden lg:hidden"
+            >
+              {NAV_ITEMS.map((item) => {
+                const isActive = activeTab === item.id;
+                const pillClassName = `shrink-0 rounded-full px-4 py-2 text-xs font-semibold transition-all cursor-pointer ${focusRing} ${
+                  isActive
+                    ? "bg-[#FFB400] text-[#0F0F0F] shadow-sm"
+                    : "bg-[#181818] text-white/70 hover:bg-[#202020] hover:text-white"
+                }`;
+
+                if (item.link) {
+                  return (
+                    <Link
+                      key={item.id}
+                      to={item.link}
+                      state={{ skipScrollReset: true }}
+                      data-active={isActive ? "true" : undefined}
+                      aria-current={isActive ? "page" : undefined}
+                      className={pillClassName}
+                    >
+                      {item.label}
+                    </Link>
+                  );
+                }
+
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    data-active={isActive ? "true" : undefined}
+                    aria-pressed={isActive}
+                    onClick={() => setActiveTab(item.id, { skipScrollReset: true })}
+                    className={pillClassName}
+                  >
+                    {item.label}
+                  </button>
+                );
+              })}
+            </nav>
+
+            <Outlet context={outletContext} />
+          </div>
+
+          {/* Mobile-Only Personal Atelier Tailor Card anchored at the bottom of the page */}
+          <div className="lg:hidden">
+            <AtelierConciergeCard />
+          </div>
         </div>
       </div>
     </div>

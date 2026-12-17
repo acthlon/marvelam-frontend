@@ -5,7 +5,6 @@
 import { useState } from "react";
 import { useOutletContext } from "react-router";
 
-import AccountHeroHeader from "../../components/account/AccountHeroHeader";
 import AddressesSection from "../../components/account/AddressesSection";
 import MeasurementsSection from "../../components/account/MeasurementsSection";
 import PreferencesSection from "../../components/account/PreferencesSection";
@@ -22,7 +21,6 @@ export default function AccountProfilePage() {
   const {
     userId,
     activeTab,
-    setActiveTab,
     personalInfo,
     setPersonalInfo,
     savedPersonalInfo,
@@ -32,7 +30,6 @@ export default function AccountProfilePage() {
     isHydrating,
     addresses,
     setAddresses,
-    orderStats,
     walletBalance,
     handleAvatarChange,
     handleClearAvatarPreview,
@@ -54,19 +51,6 @@ export default function AccountProfilePage() {
 
   return (
     <section className="flex-1 min-w-0">
-      <AccountHeroHeader
-        firstName={personalInfo.firstName}
-        city={personalInfo.city}
-        state={personalInfo.state}
-        country={personalInfo.country}
-        isHydrating={isHydrating}
-        orderStats={orderStats}
-        addresses={addresses}
-        fitProfilesCount={Object.keys(measurementState.profiles).length}
-        activeTab={activeTab}
-        onSelectTab={setActiveTab}
-      />
-
       {activeTab === "wallet" && (
         <WalletSection
           initialBalance={walletBalance}
