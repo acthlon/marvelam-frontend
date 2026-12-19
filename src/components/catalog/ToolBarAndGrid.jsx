@@ -45,7 +45,7 @@ export default function ToolbarAndGrid({
   const totalCount = catalogData?.count || 0;
   const resolvedItemLabel =
     itemLabel || (catalogData?.all_material_categories ? "fabrics" : "products");
-  const pageSize = 12;
+  const pageSize = Number(catalogData?.page_size) > 0 ? Number(catalogData.page_size) : 20;
   const totalPages = Math.ceil(totalCount / pageSize) || 1;
 
   const startItem = totalCount === 0 ? 0 : (currentPage - 1) * pageSize + 1;

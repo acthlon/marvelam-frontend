@@ -1009,6 +1009,7 @@ function OrdersPanel({ onSyncOrderTotal, onSyncWalletBalance, showToast }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [totalCount, setTotalCount] = useState(0);
+  const [pageSize, setPageSize] = useState(20);
   const [fetchNonce, setFetchNonce] = useState(0);
   const [activeFilter, setActiveFilter] = useState("All Orders");
   const [query, setQuery] = useState("");
@@ -1086,6 +1087,8 @@ function OrdersPanel({ onSyncOrderTotal, onSyncWalletBalance, showToast }) {
             response.data.count ??
             response.data.total_count ??
             response.data.results.length;
+          const nextPageSize = Number(response.data.page_size);
+          if (nextPageSize > 0) setPageSize(nextPageSize);
           setOrders(response.data.results);
           setTotalCount(nextTotal);
           onSyncOrderTotal?.(nextTotal);
@@ -1198,7 +1201,6 @@ function OrdersPanel({ onSyncOrderTotal, onSyncWalletBalance, showToast }) {
     });
   }, [orders, activeFilter, query]);
 
-  const pageSize = 12;
   const totalPages = Math.ceil(totalCount / pageSize) || 1;
  
 
