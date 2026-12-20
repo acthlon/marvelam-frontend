@@ -595,8 +595,8 @@ export default function SignUp() {
                                     {/* Submit Button */}
                                     <button
                                         type="submit"
-                                        disabled={isLoading}
-                                        className="w-full mt-2 flex items-center justify-center gap-2 rounded-xl bg-[#FFB400] py-3.5 px-4 font-sans text-xs sm:text-sm font-bold tracking-wide text-[#0F0F0F] shadow-lg shadow-[#FFB400]/25 hover:bg-[#FFB400]/90 hover:scale-[1.01] active:scale-[0.99] transition-all duration-200 disabled:opacity-60 disabled:pointer-events-none cursor-pointer"
+                                        disabled={isLoading || !formData.agreeToTerms}
+                                        className="w-full mt-2 flex items-center justify-center gap-2 rounded-xl bg-[#FFB400] py-3.5 px-4 font-sans text-xs sm:text-sm font-bold tracking-wide text-[#0F0F0F] shadow-lg shadow-[#FFB400]/25 hover:bg-[#FFB400]/90 hover:scale-[1.01] active:scale-[0.99] transition-all duration-200 disabled:opacity-40 disabled:shadow-none disabled:hover:scale-100 disabled:hover:bg-[#FFB400] disabled:cursor-not-allowed cursor-pointer"
                                     >
                                         {isLoading ? (
                                             <div className="flex items-center gap-2">
