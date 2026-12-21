@@ -1,11 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
-import { Link, useNavigate, useOutletContext, useSearchParams } from "react-router";
+import { Link, useLocation, useNavigate, useOutletContext, useSearchParams } from "react-router";
 import {
   Package,
   Truck,
   CheckCircle2,
-  XCircle,
-  Clock,
   Download,
   Star,
   Search,
@@ -17,8 +15,6 @@ import {
   ChevronDown,
   ChevronUp,
   ChevronLeft,
-  Printer,
-  X,
   PauseCircle,
   Wallet,
   CreditCard,
@@ -28,405 +24,32 @@ import {
 import { theme, focusRing } from "../../utils/theme";
 import formatNaira from "../../utils/formatNaira";
 
-import apiClient, { ENDPOINTS } from "../../utils/client";
+import apiClient, { ENDPOINTS, isAuthenticated } from "../../utils/client";
 import {
   extractPaymentAmounts,
   extractPaymentErrorMessage,
-  isOnlineUnpaidOrder,
   reinitializeOrderPayment,
   submitOverpaymentResolution,
 } from "../../utils/paymentCallback";
-
-
-
-/* ─────────────────────────── Status Tokens ─────────────────────────── */
-
-export const STATUS_FILTERS = [
-  "All Orders",
-  "Awaiting Payment",
-  "Processing",
-  "On Hold",
-  "Overpayment",
-  "Shipped",
-  "Delivered",
-  "Cancelled",
-  "Failed",
-  "Returned",
-];
-
-export const STATUS_STYLES = {
-  "Awaiting Payment": {
-    icon: CreditCard,
-    className: "border-amber-500/40 bg-amber-500/10 text-amber-400",
-    label: "Awaiting Payment",
-  },
-  Processing: {
-    icon: Clock,
-    className: "border-[#FFB400]/40 bg-[#FFB400]/10 text-[#FFB400]",
-    label: "Processing",
-  },
-  "On Hold": {
-    icon: PauseCircle,
-    className: "border-amber-500/40 bg-amber-500/10 text-amber-400",
-    label: "On Hold",
-  },
-  Overpayment: {
-    icon: Wallet,
-    className: "border-emerald-400/40 bg-emerald-400/10 text-emerald-300",
-    label: "Overpayment",
-  },
-  Shipped: {
-    icon: Truck,
-    className: "border-blue-400/40 bg-blue-400/10 text-blue-400",
-    label: "Shipped",
-  },
-  Delivered: {
-    icon: CheckCircle2,
-    className: "border-emerald-500/40 bg-emerald-500/10 text-emerald-400",
-    label: "Delivered",
-  },
-  Cancelled: {
-    icon: XCircle,
-    className: "border-neutral-500/40 bg-neutral-500/10 text-neutral-400",
-    label: "Cancelled",
-  },
-  Failed: {
-    icon: AlertCircle,
-    className: "border-red-500/40 bg-red-500/10 text-red-400",
-    label: "Failed",
-  },
-  Returned: {
-    icon: RotateCcw,
-    className: "border-purple-400/40 bg-purple-400/10 text-purple-400",
-    label: "Returned",
-  },
-};
-
-/* ─────────────────────────── Categorization & Helpers ─────────────────────────── */
-
-export function getOrderCategory(order) {
-  if (!order) return "Processing";
-
-  const orderStatus = String(
-    order.order_status || order.status || "",
-  )
-    .toUpperCase()
-    .trim();
-
-  const deliveryStatus = String(order.delivery_status || "")
-    .toUpperCase()
-    .trim()
-    .replace(/_/g, " ");
-
-  const paymentStatus = String(order.payment_status || "")
-    .toUpperCase()
-    .trim()
-    .replace(/_/g, " ");
-
-  const paymentDiscrepancy = String(order.payment_discrepancy || "")
-    .toUpperCase()
-    .trim();
-
-  // 1. Unclaimed Overpayment Detection (BE-ADR-001 & BE-ADR-008)
-  // Resolved overpayments (CREDITED_TO_WALLET / REFUND_REQUESTED / REFUNDED) move to
-  // their true fulfillment tab (Processing / Shipped / Delivered) with a neutral sticky note.
-  const isResolvedOverpayment =
-    paymentDiscrepancy === "CREDITED_TO_WALLET" ||
-    paymentDiscrepancy === "REFUND_REQUESTED" ||
-    paymentDiscrepancy === "REFUNDED";
-
-  const amountPaid = parseFloat(order.amount_paid) || 0;
-  const totalAmount =
-    parseFloat(order.total_amount) ||
-    parseFloat(order.total_price) ||
-    parseFloat(order.grand_total) ||
-    0;
-
-  const isUnclaimedOverpaid =
-    !isResolvedOverpayment &&
-    (paymentDiscrepancy === "OVERPAID" ||
-      orderStatus === "OVERPAID" ||
-      orderStatus === "OVERPAYMENT" ||
-      orderStatus === "OVER_PAYMENT" ||
-      paymentStatus === "OVERPAID" ||
-      paymentStatus === "OVERPAYMENT" ||
-      order.is_overpaid === true ||
-      parseFloat(order.overpayment_amount) > 0 ||
-      parseFloat(order.extra_payment) > 0 ||
-      parseFloat(order.excess_amount) > 0 ||
-      (amountPaid > totalAmount && totalAmount > 0));
-
-  if (isUnclaimedOverpaid) {
-    return "Overpayment";
-  }
-
-  // 2. On Hold Category Detection (strictly reserved for UNDERPAID / explicit hold)
-  const isOnHold =
-    paymentDiscrepancy === "UNDERPAID" ||
-    orderStatus === "ON_HOLD" ||
-    orderStatus === "ON HOLD" ||
-    orderStatus === "HOLD" ||
-    deliveryStatus === "ON_HOLD" ||
-    deliveryStatus === "ON HOLD" ||
-    deliveryStatus === "HOLD";
-
-  if (isOnHold) {
-    return "On Hold";
-  }
-
-  // 3. Awaiting Payment (Unpaid online orders — COD orders fall through to Processing)
-  if (isOnlineUnpaidOrder(order)) {
-    return "Awaiting Payment";
-  }
-
-  if (
-    orderStatus === "FAILED" ||
-    deliveryStatus === "FAILED" ||
-    deliveryStatus === "FAILED DELIVERY"
-  ) {
-    return "Failed";
-  }
-
-  if (
-    orderStatus === "CANCELED" ||
-    orderStatus === "CANCELLED" ||
-    deliveryStatus === "CANCELED" ||
-    deliveryStatus === "CANCELLED"
-  ) {
-    return "Cancelled";
-  }
-
-  if (orderStatus === "RETURNED" || deliveryStatus === "RETURNED") {
-    return "Returned";
-  }
-
-  if (
-    deliveryStatus === "DELIVERED" ||
-    orderStatus === "COMPLETED" ||
-    Boolean(order.delivered_day)
-  ) {
-    return "Delivered";
-  }
-
-  if (deliveryStatus === "SHIPPED" || deliveryStatus === "OUT FOR DELIVERY") {
-    return "Shipped";
-  }
-
-  if (
-    (orderStatus === "CONFIRMED" ||
-      orderStatus === "CREATED" ||
-      orderStatus === "PAID" ||
-      !orderStatus) &&
-    (deliveryStatus === "PENDING" ||
-      deliveryStatus === "WAITING TO BE SHIPPED" ||
-      !deliveryStatus)
-  ) {
-    return "Processing";
-  }
-
-  if (order.delivered_day) return "Delivered";
-  return "Processing";
-}
-
-function formatOrderDate(dateStr) {
-  if (!dateStr) return "N/A";
-  try {
-    const d = new Date(dateStr);
-    if (isNaN(d.getTime())) return dateStr;
-    return d.toLocaleDateString("en-US", {
-      month: "short",
-      day: "numeric",
-      year: "numeric",
-    });
-  } catch {
-    return dateStr;
-  }
-}
-
-/* ─────────────────────────── Component: Invoice Modal ─────────────────────────── */
-
-function InvoiceModal({ order, isOpen, onClose }) {
-  if (!isOpen || !order) return null;
-
-  const displayOrderNumber =
-    order.order_number || (order.id ? String(order.id).slice(0, 8) : "N/A");
-  const invoiceNumber = `INV-${displayOrderNumber.replace(/^#/, "")}`;
-  const address = order.shipping_address_snapshot || {};
-  const items = order.orderitems || order.items || [];
-
-  const subtotal =
-    parseFloat(order.sub_total_amount) ||
-    items.reduce((sum, i) => {
-      const itemPrice =
-        parseFloat(i.total_amount) ||
-        (parseFloat(i.unit_price) || 0) * (Number(i.quantity) || 1);
-      return sum + itemPrice;
-    }, 0);
-
-  const shippingFee = parseFloat(order.shipping_fee) || 0;
-  const discount = parseFloat(order.total_discount) || 0;
-  const grandTotal =
-    parseFloat(order.total_amount) ||
-    parseFloat(order.total_price) ||
-    subtotal + shippingFee - discount;
-
-  const userEmail =
-    order.customer_email ||
-    order.email ||
-    localStorage.getItem("mac_user_email") ||
-    "customer@marvelam.com";
-
-  const customerName =
-    order.customer_name ||
-    (address.first_name || address.last_name
-      ? `${address.first_name || ""} ${address.last_name || ""}`.trim()
-      : "Marvelam Valued Client");
-
-  const handlePrint = () => {
-    window.print();
-  };
-
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm">
-      <div className={`relative max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-xl border p-6 sm:p-8 ${theme.card}`}>
-        {/* Modal Controls */}
-        <div className="flex items-center justify-between border-b border-white/10 pb-4">
-          <div className="flex items-center gap-2">
-            <span className="font-display text-xl text-[#FFB400]">Marvelam</span>
-            <span className={`font-sans text-xs ${theme.muted}`}>&bull; Official Invoice</span>
-          </div>
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={handlePrint}
-              className={`flex items-center gap-1.5 rounded-md border border-white/15 px-3 py-1.5 font-sans text-xs text-white hover:border-[#FFB400] hover:text-[#FFB400] ${focusRing}`}
-            >
-              <Printer size={13} /> Print
-            </button>
-            <button
-              type="button"
-              onClick={onClose}
-              className={`rounded-md p-1.5 text-white/50 hover:bg-white/10 hover:text-white ${focusRing}`}
-            >
-              <X size={18} />
-            </button>
-          </div>
-        </div>
-
-        {/* Invoice Metadata */}
-        <div className="mt-6 grid grid-cols-2 gap-4 text-xs">
-          <div>
-            <p className={theme.muted}>Invoice Number:</p>
-            <p className="font-mono font-semibold text-white">{invoiceNumber}</p>
-            <p className={`mt-2 ${theme.muted}`}>Order ID:</p>
-            <p className="font-mono font-semibold text-white">#{displayOrderNumber}</p>
-            <p className={`mt-2 ${theme.muted}`}>Order Date:</p>
-            <p className="font-sans text-white">{formatOrderDate(order.ordered_day || order.created_at)}</p>
-          </div>
-          <div className="text-right">
-            <p className={theme.muted}>Billed To:</p>
-            <p className="font-sans font-semibold text-white">{customerName}</p>
-            <p className={`mt-1 font-sans ${theme.muted}`}>{userEmail}</p>
-            {address.address && (
-              <p className={`mt-1 font-sans ${theme.muted}`}>
-                {address.address}, {address.city || address.state}
-              </p>
-            )}
-          </div>
-        </div>
-
-        {/* Itemized Table */}
-        <div className="mt-6 overflow-hidden rounded-lg border border-white/10">
-          <table className="w-full text-left font-sans text-xs">
-            <thead className="border-b border-white/10 bg-white/5">
-              <tr>
-                <th className="p-3 text-white">Item</th>
-                <th className="p-3 text-center text-white">Qty</th>
-                <th className="p-3 text-right text-white">Unit Price</th>
-                <th className="p-3 text-right text-white">Total</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-white/5">
-              {items.map((item, idx) => {
-                const qty = Number(item.quantity) || 1;
-                const unitPrice = parseFloat(item.unit_price) || 0;
-                const itemTotal = parseFloat(item.total_amount) || unitPrice * qty;
-                return (
-                  <tr key={item.id || idx}>
-                    <td className="p-3 text-white/90">{item.name || "Custom Apparel"}</td>
-                    <td className="p-3 text-center text-white/70">{qty}</td>
-                    <td className="p-3 text-right text-white/70">{formatNaira(unitPrice)}</td>
-                    <td className="p-3 text-right font-semibold text-[#FFB400]">{formatNaira(itemTotal)}</td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-
-        {/* Totals Summary */}
-        <div className="mt-6 flex justify-end">
-          <div className="w-64 space-y-2 font-sans text-xs">
-            <div className="flex justify-between">
-              <span className={theme.muted}>Subtotal:</span>
-              <span className="text-white">{formatNaira(subtotal)}</span>
-            </div>
-            {shippingFee > 0 && (
-              <div className="flex justify-between">
-                <span className={theme.muted}>Shipping Fee:</span>
-                <span className="text-white">{formatNaira(shippingFee)}</span>
-              </div>
-            )}
-            {discount > 0 && (
-              <div className="flex justify-between text-emerald-400">
-                <span>Discount:</span>
-                <span>-{formatNaira(discount)}</span>
-              </div>
-            )}
-            <div className="flex justify-between border-t border-white/10 pt-2 text-sm font-bold">
-              <span className="text-white">Grand Total:</span>
-              <span className="text-[#FFB400]">{formatNaira(grandTotal)}</span>
-            </div>
-          </div>
-        </div>
-
-        <div className="mt-8 text-center font-sans text-[11px] text-white/40">
-          Thank you for choosing Marvelam Luxury Apparel & Textiles.
-        </div>
-      </div>
-    </div>
-  );
-}
-
-/* ─────────────────────────── Component: Status Badge ─────────────────────────── */
-
-function StatusBadge({ category }) {
-  const config = STATUS_STYLES[category] || STATUS_STYLES.Processing;
-  const Icon = config.icon;
-
-  return (
-    <span
-      className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 font-sans text-[11px] font-semibold ${config.className}`}
-    >
-      <Icon size={12} />
-      {config.label}
-    </span>
-  );
-}
+import {
+  STATUS_FILTERS,
+  getOrderCategory,
+  formatOrderDate,
+  resolveOrderHistoryRedirectNotice,
+  resolveOrderOverpaymentStatus,
+} from "../../components/order/orderHelpers";
+import {
+  StatusBadge,
+  InvoiceModal,
+  OrderRedirectNotice,
+} from "../../components/order/OrderSharedUI";
+import { useOrderRedirectNotice } from "../../components/order/useOrderRedirectNotice";
 
 /* ─────────────────────────── Component: Order Card ─────────────────────────── */
 
-function resolveOrderOverpaymentStatus(order = {}) {
-  if (order.overpayment_resolution) return order.overpayment_resolution;
-  const gap = String(order.payment_discrepancy || "").toUpperCase().trim();
-  if (gap === "CREDITED_TO_WALLET") return "WALLET_CREDITED";
-  if (gap === "REFUND_REQUESTED") return "REFUND_REQUESTED";
-  if (gap === "REFUNDED") return "REFUNDED";
-  return null;
-}
-
 function OrderCard({ order, onOverpaymentResolved }) {
   const navigate = useNavigate();
+  const location = useLocation();
   const [expanded, setExpanded] = useState(false);
   const [showInvoice, setShowInvoice] = useState(false);
   const [isProcessingAction, setIsProcessingAction] = useState(false);
@@ -943,7 +566,8 @@ function OrderCard({ order, onOverpaymentResolved }) {
       {/* Bottom Footer Actions */}
       <div className="flex flex-wrap items-center justify-between gap-3 border-t border-white/10 px-5 py-3">
         <Link
-          to={`/orders/${order.order_number || order.id}`}
+          to={`/order/details/${encodeURIComponent(order.order_number || order.id)}`}
+          state={{ returnTo: `/account/orders${location.search}` }}
           className="flex items-center gap-1 font-sans text-xs font-semibold text-[#FFB400] hover:underline"
         >
           View Full Details <ChevronRight size={13} />
@@ -1001,6 +625,16 @@ function OrderCard({ order, onOverpaymentResolved }) {
 function OrdersPanel({ onSyncOrderTotal, onSyncWalletBalance, showToast }) {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
+
+  // Latches ?error=invalid_or_expired_link or ?error=payment_not_found from backend email redirects
+  // and strips only `error` via { replace: true } once authenticated (preserving ?page=X).
+  const { notice: redirectNotice, dismissNotice: dismissRedirectNotice } =
+    useOrderRedirectNotice({
+      searchParams,
+      setSearchParams,
+      resolveNotice: resolveOrderHistoryRedirectNotice,
+      canStripUrl: isAuthenticated(),
+    });
 
   // Synchronize current page with URL query parameters (?page=X)
   const currentPage = Math.max(1, parseInt(searchParams.get("page") || "1", 10));
@@ -1206,6 +840,13 @@ function OrdersPanel({ onSyncOrderTotal, onSyncWalletBalance, showToast }) {
 
   return (
     <section className="min-w-0 flex-1">
+      {/* Dismissible Underpayment Email Redirect Notice (?error=invalid_or_expired_link / ?error=payment_not_found) */}
+      <OrderRedirectNotice
+        notice={redirectNotice}
+        onDismiss={dismissRedirectNotice}
+        className="mb-5"
+      />
+
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h2 className="font-display text-3xl text-[#F9FAFB]">Order History</h2>

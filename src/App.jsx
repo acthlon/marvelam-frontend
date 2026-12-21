@@ -1,6 +1,6 @@
 import "./App.css";
 import HomePage from "./pages/homepage/HomePage";
-import { Routes, Route } from "react-router";
+import { Navigate, Routes, Route, useLocation, useParams } from "react-router";
 import ReadyMadeCatalogPage from "./pages/ready-made-catalog-page/ReadyMadeCatalogPage";
 import FabricsCatalogPage from "./pages/fabrics-page/FabricsCatalogPage";
 import NewArrivalPage from "./pages/new-arrivals-page/NewArrivals";
@@ -11,6 +11,7 @@ import AppLayout from "./components/layout/AppLayout";
 import AboutPage from "./pages/about-page/About";
 import ReadyMadeCatalogDetailsPage from "./pages/ready-made-catalog-page/ReadyMadeCatalogDetailsPage";
 import OrderHistory from "./pages/order/OrderHistory";
+import OrderDetails from "./pages/order/OrderDetails";
 import { SignUp, Login, ForgotPassword, PasswordReset, VerifyEmail } from "./pages/auth";
 import ScrollToTop from "./components/common/ScrollToTop";
 import CheckOutPage from "./pages/checkout/CheckOutPage";
@@ -21,6 +22,17 @@ import NotFoundPage from "./pages/not-found/NotFoundPage";
 import LegalPage from "./pages/legal/LegalPage";
 import SupportPage from "./pages/support/SupportPage";
 
+
+function OrderDetailsRedirect() {
+  const { orderNumber } = useParams();
+  const location = useLocation();
+  return (
+    <Navigate
+      to={`/order/details/${encodeURIComponent(orderNumber || "")}${location.search}`}
+      replace
+    />
+  );
+}
 
 function App() {
   return (
@@ -49,9 +61,12 @@ function App() {
           <Route path="/ready-made/:slug/:id" element={<ReadyMadeCatalogDetailsPage />} />
           <Route path="/checkout" element={<CheckOutPage />} />
           <Route path="/payment/callback" element={<PaymentCallbackPage />} />
+          <Route path="/order/details/:orderNumber" element={<OrderDetails />} />
+          <Route path="/orders/:orderNumber" element={<OrderDetailsRedirect />} />
           <Route path="/account" element={<AccountLayout />}>
             <Route index element={<AccountProfilePage />} />
             <Route path="orders" element={<OrderHistory />} />
+            <Route path="orders/:orderNumber" element={<OrderDetailsRedirect />} />
           </Route>
           <Route path="/terms" element={<LegalPage defaultDoc="terms" />} />
           <Route path="/privacy" element={<LegalPage defaultDoc="privacy" />} />
