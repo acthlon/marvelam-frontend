@@ -55,6 +55,7 @@ export function FabricCategories({ fabricCategories = [] }) {
             {fabricCategories.map((cat) => {
               const typeLabel = cat.type_label;
               const name = cat.name_display;
+              const image = cat.image;
 
               return (
                 <Link
@@ -64,16 +65,15 @@ export function FabricCategories({ fabricCategories = [] }) {
                 >
                   <div className="relative aspect-square overflow-hidden rounded-2xl bg-[#1A1A1A] shadow-sm">
                     <span
-                      className={`absolute left-2 top-2 z-10 rounded-md px-2 py-0.5 font-sans text-[9px] font-bold uppercase tracking-wider shadow-sm ${
-                        typeLabel === "Ready-Made"
-                          ? "bg-purple-600 text-white"
-                          : "bg-[#FFB400] text-[#0F0F0F]"
-                      }`}
+                      className={`absolute left-2 top-2 z-10 rounded-md px-2 py-0.5 font-sans text-[9px] font-bold uppercase tracking-wider shadow-sm ${typeLabel === "Ready-Made"
+                        ? "bg-purple-600 text-white"
+                        : "bg-[#FFB400] text-[#0F0F0F]"
+                        }`}
                     >
                       {typeLabel}
                     </span>
                     <img
-                      src={`https://picsum.photos/seed/${cat.id}/240/240`}
+                      src={image || `https://picsum.photos/seed/${cat.id}/240/240`}
                       alt={name}
                       className="h-full w-full object-cover transition-transform duration-500 group-hover/item:scale-105"
                     />
