@@ -4,8 +4,79 @@
 <head>
   <meta charset="UTF-8" />
   <link rel="icon" type="image/png" sizes="192x192" href="/favicon.png?v=4" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500&family=Montserrat:wght@400;500;600;700&display=swap"
+    rel="stylesheet" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Marvelam</title>
+  <!-- 
+     SECTION 1: Core Search Engine Optimization (Google / Bing)
+     
+     What this does: Tells search engines your store's official title, summary,
+       canonical URL, and mobile browser theme color.
+     In simple English: The front cover label on a book so search engines know
+       exactly what your store sells and which URL is the official original. -->
+  <title>Marvelam Apparel &amp; Clothing — Luxury Ready-to-Wear &amp; Bespoke Fabrics</title>
+  <meta name="description"
+    content="Discover luxury ready-to-wear gowns, tailored outfits, and premium African &amp; imported fabrics at Marvelam Apparel &amp; Clothing. Fast nationwide delivery." />
+  <link rel="canonical" href="%VITE_SITE_URL%/" />
+  <meta name="theme-color" content="#0F0F0F" />
+  <meta name="robots" content="noindex, nofollow" /> <!-- Flip to "index, follow" once your custom domain launches -->
+
+  <!-- 
+     SECTION 2: Open Graph Tags (WhatsApp, Facebook, LinkedIn, Discord, iMessage)
+     
+     What this does: Supplies the exact card title, summary, and full HTTPS
+       preview image URL that chat apps read before anyone clicks the link.
+     In simple English: Like a business card slipped inside a shared link so
+       WhatsApp shows your brand banner, name, and pitch automatically. -->
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="Marvelam Apparel &amp; Clothing" />
+  <meta property="og:url" content="%VITE_SITE_URL%/" />
+  <meta property="og:title" content="Marvelam Apparel &amp; Clothing — Luxury Apparel &amp; Fabrics" />
+  <meta property="og:description"
+    content="Shop showroom-finished ready-to-wear couture and luxury fabrics. Nationwide &amp; international delivery." />
+  <meta property="og:image" content="%VITE_SITE_URL%/favicon.png" />
+  <!-- Swap to 1200x630 /og-image.jpg once added to public/ -->
+  <meta property="og:image:alt" content="Marvelam Apparel &amp; Clothing logo" />
+
+  <!-- 
+     SECTION 3: Twitter / X Card Tags
+     
+     What this does: Controls how X/Twitter displays the preview card for shared links.
+     In simple English: Uses the compact square card ("summary") to match favicon.png
+       cleanly — switch back to "summary_large_image" after adding a 1200x630 og-image.jpg. -->
+  <meta name="twitter:card" content="summary" />
+  <meta name="twitter:title" content="Marvelam Apparel &amp; Clothing — Luxury Apparel &amp; Fabrics" />
+  <meta name="twitter:description"
+    content="Shop showroom-finished ready-to-wear couture and luxury fabrics. Nationwide &amp; international delivery." />
+  <meta name="twitter:image" content="%VITE_SITE_URL%/favicon.png" />
+
+  <!-- 
+     SECTION 4: Apple Touch Icon & JSON-LD Organization Schema (Google Rich Info)
+     
+     What this does: Improves mobile home-screen icons and feeds Google structured
+       store identity data (name, logo, URL) for rich search results.
+     In simple English: Hands Google a neat passport card listing your official
+       brand name and logo instead of making Google guess from page text. -->
+  <link rel="apple-touch-icon" sizes="192x192" href="/favicon.png?v=4" />
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "ClothingStore",
+    "name": "Marvelam Apparel & Clothing",
+    "url": "%VITE_SITE_URL%/",
+    "logo": "%VITE_SITE_URL%/favicon.png",
+    "description": "Luxury ready-to-wear apparel and premium fabrics with nationwide and international delivery.",
+    "address": {
+      "@type": "PostalAddress",
+      "streetAddress": "Plot 14, Admiralty Way, Lekki Phase 1",
+      "addressLocality": "Lagos",
+      "addressCountry": "NG"
+    }
+  }
+</script>
 </head>
 
 <body>

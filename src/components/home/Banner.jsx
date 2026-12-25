@@ -85,7 +85,7 @@ export function Banner({ banners = [] }) {
         ))}
 
         {/* Slide Content */}
-        <div className="relative z-10 flex min-h-[220px] sm:min-h-[460px] max-w-lg flex-col justify-center gap-1.5 sm:gap-3 py-4 px-5 sm:py-10 sm:pl-16 sm:pr-10">
+        <div className="relative z-10 flex min-h-[220px] sm:min-h-[460px] max-w-lg md:max-w-2xl lg:max-w-3xl flex-col justify-center gap-1.5 sm:gap-3.5 py-4 px-5 sm:py-10 sm:pl-16 sm:pr-10">
           {/* Tag badge */}
           {currentBanner.tag && (
             <span className="inline-flex items-center w-fit rounded-full border border-[#FFB400]/40 bg-[#FFB400]/15 px-2.5 py-0.5 sm:px-3 sm:py-1 text-[9px] sm:text-xs font-semibold uppercase tracking-[0.2em] text-[#FFB400]">
@@ -112,7 +112,7 @@ export function Banner({ banners = [] }) {
 
           {/* Description */}
           {currentBanner.description && (
-            <p className="hidden sm:block text-xs sm:text-sm leading-relaxed text-white/70 line-clamp-2 sm:line-clamp-3">
+            <p className="hidden sm:block max-w-xl text-xs sm:text-sm leading-relaxed text-white/70 line-clamp-2 sm:line-clamp-3">
               {currentBanner.description}
             </p>
           )}
