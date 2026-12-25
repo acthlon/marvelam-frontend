@@ -6,7 +6,6 @@ import { FlashSales } from "../../components/home/FlashSales";
 import { NewArrivals } from "../../components/home/NewArrivals";
 import { FabricCategories } from "../../components/home/FabricsCategories";
 import { Reviews } from "../../components/home/Reviews";
-import { Socials } from "../../components/home/Socials";
 import apiClient, { ENDPOINTS } from "../../utils/client";
 
 let cachedHomeData = null;
@@ -115,8 +114,6 @@ function HomePage() {
       <FlashSales featuredItems={featuredItems} />
       <NewArrivals newArrivals={newArrivals} />
       <Reviews reviews={reviewsData} />
-      <Socials />
-  
     </>
   );
 }

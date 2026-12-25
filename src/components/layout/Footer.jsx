@@ -1,7 +1,39 @@
 import { Link } from "react-router";
 import { ChevronRight } from "lucide-react";
 import { PaymentBadges } from "../common/PaymentGatewayBadge";
-import logo from "../../assets/logo.png";
+import {
+  FacebookIcon,
+  InstagramIcon,
+  TikTokIcon,
+  WhatsAppIcon,
+} from "../home/SocialIcons";
+
+const SOCIAL_LINKS = [
+  {
+    id: "instagram",
+    name: "Instagram",
+    icon: InstagramIcon,
+    url: "https://www.instagram.com/marvelam_apparel_and_clothing/",
+  },
+  {
+    id: "whatsapp",
+    name: "WhatsApp",
+    icon: WhatsAppIcon,
+    url: "https://wa.me/",
+  },
+  {
+    id: "tiktok",
+    name: "TikTok",
+    icon: TikTokIcon,
+    url: "https://tiktok.com",
+  },
+  {
+    id: "facebook",
+    name: "Facebook",
+    icon: FacebookIcon,
+    url: "https://facebook.com",
+  },
+];
 
 
 const FOOTER_COLUMNS = [
@@ -52,6 +84,23 @@ export default function Footer() {
             Luxury ready-made dresses and premium fabrics for the modern, modest
             and confident woman.
           </p>
+
+          {/* Compact Social Icon Links */}
+          <div className="mt-5 flex items-center gap-2.5">
+            {SOCIAL_LINKS.map(({ id, name, icon: Icon, url }) => (
+              <a
+                key={id}
+                href={url}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label={`Follow Marvelam on ${name}`}
+                title={name}
+                className="flex h-9 w-9 items-center justify-center rounded-lg border border-white/15 bg-white/[0.04] text-white/70 transition-all duration-200 hover:border-[#FFB400] hover:bg-[#FFB400]/10 hover:text-[#FFB400]"
+              >
+                <Icon size={16} />
+              </a>
+            ))}
+          </div>
         </div>
 
         {/* Dynamic Nav Columns */}
