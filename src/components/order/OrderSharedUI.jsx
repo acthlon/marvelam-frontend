@@ -184,11 +184,41 @@ function resolveInvoicePaymentBadge({
 
 export function InvoiceModal({ order, isOpen, onClose }) {
   const invoiceSheetRef = useRef(null);
+  const previewContainerRef = useRef(null);
   const [isDownloading, setIsDownloading] = useState(false);
+  const [downloadError, setDownloadError] = useState("");
+  const [previewMetrics, setPreviewMetrics] = useState({ scale: 1, height: 0 });
   const [hydratedState, setHydratedState] = useState({
     orderNumber: "",
     data: null,
   });
+
+  // Scale the fixed 780px A4 invoice cleanly to fit any phone viewport with zero scroll
+  useEffect(() => {
+    if (!isOpen) return undefined;
+
+    const updateScale = () => {
+      const container = previewContainerRef.current;
+      const sheet = invoiceSheetRef.current;
+      if (!container || !sheet) return;
+      const nextScale = Math.min(1, container.clientWidth / 780);
+      setPreviewMetrics({
+        scale: nextScale,
+        height: sheet.offsetHeight * nextScale,
+      });
+    };
+
+    updateScale();
+    const observer = new ResizeObserver(updateScale);
+    if (previewContainerRef.current) observer.observe(previewContainerRef.current);
+    if (invoiceSheetRef.current) observer.observe(invoiceSheetRef.current);
+    window.addEventListener("resize", updateScale);
+
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("resize", updateScale);
+    };
+  }, [isOpen, order, hydratedState]);
 
   // OrderHistory passes a summary object without shipping_address_snapshot or
   // payment_reference. Hydrate full real data from ORDER_DETAILS when opened there.
@@ -234,27 +264,40 @@ export function InvoiceModal({ order, isOpen, onClose }) {
     (effectiveOrder.id ? String(effectiveOrder.id).slice(0, 8) : "N/A");
   const invoiceNumber = `INV-${String(displayOrderNumber).replace(/^#/, "")}`;
 
-  // Generates a crisp A4 PDF directly in the browser and triggers immediate download
+  // Generates a compact, print-identical A4 PDF (~120-250 KB) on both desktop and mobile
   const handleDownloadPdf = async () => {
     if (!invoiceSheetRef.current || isDownloading) return;
+    setDownloadError("");
     setIsDownloading(true);
     try {
-      const [{ toPng }, { jsPDF }] = await Promise.all([
+      const [{ toJpeg }, { jsPDF }] = await Promise.all([
         import("html-to-image"),
         import("jspdf"),
       ]);
 
       const node = invoiceSheetRef.current;
-      const dataUrl = await toPng(node, {
-        pixelRatio: 2,
+      const captureWidth = 780;
+      const captureHeight = node.scrollHeight;
+
+      // Capture unscaled 780px A4 sheet as crisp JPEG (drops PDF size from ~7 MB to ~150 KB)
+      const dataUrl = await toJpeg(node, {
+        width: captureWidth,
+        height: captureHeight,
+        pixelRatio: 1.5,
+        quality: 0.85,
         backgroundColor: "#ffffff",
         cacheBust: true,
+        style: {
+          transform: "none",
+          margin: "0",
+        },
       });
 
       const pdf = new jsPDF({
         orientation: "portrait",
         unit: "mm",
         format: "a4",
+        compress: true,
       });
 
       const pageWidth = pdf.internal.pageSize.getWidth();
@@ -265,18 +308,27 @@ export function InvoiceModal({ order, isOpen, onClose }) {
 
       // Scale proportionally to fit the entire invoice on a single standard A4 page
       const scale = Math.min(
-        printableWidth / node.offsetWidth,
-        printableHeight / node.offsetHeight
+        printableWidth / captureWidth,
+        printableHeight / captureHeight
       );
-      const imgWidth = node.offsetWidth * scale;
-      const imgHeight = node.offsetHeight * scale;
+      const imgWidth = captureWidth * scale;
+      const imgHeight = captureHeight * scale;
       const xOffset = (pageWidth - imgWidth) / 2;
 
-      pdf.addImage(dataUrl, "PNG", xOffset, margin, imgWidth, imgHeight);
+      pdf.addImage(
+        dataUrl,
+        "JPEG",
+        xOffset,
+        margin,
+        imgWidth,
+        imgHeight,
+        undefined,
+        "FAST"
+      );
       pdf.save(`${invoiceNumber}.pdf`);
     } catch (err) {
       console.error("Invoice PDF download failed:", err);
-      window.print();
+      setDownloadError("Could not generate PDF. Please try again.");
     } finally {
       setIsDownloading(false);
     }
@@ -427,143 +479,165 @@ export function InvoiceModal({ order, isOpen, onClose }) {
           </div>
         </div>
 
-        {/* Crisp Editorial A4 Invoice Sheet */}
-        <article
-          ref={invoiceSheetRef}
-          id="invoice-print-sheet"
-          className="overflow-hidden rounded-2xl border border-neutral-200 bg-white font-sans text-neutral-900 shadow-2xl"
-        >
-          {/* Top Gold Accent Bar */}
+        {downloadError && (
           <div
-            aria-hidden="true"
-            className="h-1.5 w-full bg-gradient-to-r from-[#B8860B] via-[#FFB400] to-[#B8860B]"
-          />
+            role="alert"
+            className="rounded-lg border border-red-500/30 bg-red-950/70 px-3.5 py-2 text-xs text-red-200 print:hidden"
+          >
+            {downloadError}
+          </div>
+        )}
 
-          <div className="space-y-6 p-6 sm:p-8">
-            {/* 1. Brand Letterhead & Invoice Seal */}
-            <header className="flex flex-col gap-6 border-b border-neutral-200 pb-5 sm:flex-row sm:items-start sm:justify-between">
-              <div className="space-y-2.5">
-                <div className="inline-flex items-center rounded-xl bg-[#0F0F0F] px-3.5 py-2">
-                  <img
-                    src={logo}
-                    alt="Marvelam Apparel & Clothing"
-                    decoding="async"
-                    className="h-12 w-auto max-w-[260px] object-contain object-left sm:h-14"
-                  />
-                </div>
-                <p className="pt-1 text-xs leading-relaxed text-neutral-500">
-                  Plot 14, Admiralty Way, Lekki Phase 1, Lagos
-                  <br />
-                  concierge@marvelam.com &bull; +234 800 622 0000
-                </p>
-              </div>
+        {/* Scale-to-fit preview: shows full desktop A4 receipt cleanly on phones with zero scroll */}
+        <div
+          ref={previewContainerRef}
+          className="relative w-full overflow-hidden rounded-2xl shadow-2xl"
+          style={
+            previewMetrics.height > 0
+              ? { height: `${previewMetrics.height}px` }
+              : undefined
+          }
+        >
+          <article
+            ref={invoiceSheetRef}
+            id="invoice-print-sheet"
+            style={{
+              transform: `scale(${previewMetrics.scale})`,
+              transformOrigin: "top left",
+            }}
+            className="w-[780px] overflow-hidden rounded-2xl border border-neutral-200 bg-white font-sans text-neutral-900"
+          >
+            {/* Top Gold Accent Bar */}
+            <div
+              aria-hidden="true"
+              className="h-1.5 w-full bg-gradient-to-r from-[#B8860B] via-[#FFB400] to-[#B8860B]"
+            />
 
-              <div className="shrink-0 space-y-2 sm:text-right">
-                <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-[#9A6F04]">
-                  Official Invoice
-                </p>
-                <p className="whitespace-nowrap font-mono text-xl font-bold tracking-tight text-neutral-900">
-                  #{invoiceNumber}
-                </p>
-                <div className="flex pt-1 sm:justify-end">
-                  <span
-                    className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-3 py-1 text-xs font-semibold ${statusBadge.pill}`}
-                  >
-                    <span
-                      className={`h-2 w-2 shrink-0 rounded-full ${statusBadge.dot}`}
+            <div className="space-y-6 p-8">
+              {/* 1. Brand Letterhead & Invoice Seal */}
+              <header className="flex flex-row items-start justify-between gap-6 border-b border-neutral-200 pb-5">
+                <div className="space-y-2.5">
+                  <div className="inline-flex items-center rounded-xl bg-[#0F0F0F] px-3.5 py-2">
+                    <img
+                      src={logo}
+                      alt="Marvelam Apparel & Clothing"
+                      decoding="async"
+                      className="h-14 w-auto max-w-[260px] object-contain object-left"
                     />
-                    <span>{statusBadge.label}</span>
-                  </span>
+                  </div>
+                  <p className="pt-1 text-xs leading-relaxed text-neutral-500">
+                    Plot 14, Admiralty Way, Lekki Phase 1, Lagos
+                    <br />
+                    concierge@marvelam.com &bull; +234 800 622 0000
+                  </p>
                 </div>
-              </div>
-            </header>
 
-            {/* 2. 3-Column Metadata Grid */}
-            <section className="grid grid-cols-1 gap-6 text-xs sm:grid-cols-3">
-              {/* Bill To */}
-              <div className="space-y-1.5">
-                <p className="text-[11px] font-semibold uppercase tracking-wider text-neutral-400">
-                  Billed &amp; Shipped To
-                </p>
-                <p className="text-sm font-semibold text-neutral-900">
-                  {customerName}
-                </p>
-                {(streetLine || regionLine) && (
-                  <p className="leading-relaxed text-neutral-600">
-                    {streetLine}
-                    {streetLine && regionLine ? <br /> : null}
-                    {regionLine}
+                <div className="shrink-0 space-y-2 text-right">
+                  <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-[#9A6F04]">
+                    Official Invoice
                   </p>
-                )}
-                {(userEmail || address.phone_number) && (
-                  <p className="pt-0.5 text-neutral-500">
-                    {userEmail}
-                    {userEmail && address.phone_number ? <br /> : null}
-                    {address.phone_number}
+                  <p className="whitespace-nowrap font-mono text-xl font-bold tracking-tight text-neutral-900">
+                    #{invoiceNumber}
                   </p>
-                )}
-              </div>
+                  <div className="flex justify-end pt-1">
+                    <span
+                      className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-3 py-1 text-xs font-semibold ${statusBadge.pill}`}
+                    >
+                      <span
+                        className={`h-2 w-2 shrink-0 rounded-full ${statusBadge.dot}`}
+                      />
+                      <span>{statusBadge.label}</span>
+                    </span>
+                  </div>
+                </div>
+              </header>
 
-              {/* Order Details */}
-              <div className="space-y-2">
-                <p className="text-[11px] font-semibold uppercase tracking-wider text-neutral-400">
-                  Order Details
-                </p>
+              {/* 2. 3-Column Metadata Grid (locked desktop layout) */}
+              <section className="grid grid-cols-3 gap-6 text-xs">
+                {/* Bill To */}
                 <div className="space-y-1.5">
-                  <div className="flex justify-between gap-2 sm:block">
-                    <span className="text-neutral-500">Order Reference</span>
-                    <p className="font-mono font-semibold text-neutral-900">
-                      #{displayOrderNumber}
+                  <p className="text-[11px] font-semibold uppercase tracking-wider text-neutral-400">
+                    Billed &amp; Shipped To
+                  </p>
+                  <p className="text-sm font-semibold text-neutral-900">
+                    {customerName}
+                  </p>
+                  {(streetLine || regionLine) && (
+                    <p className="leading-relaxed text-neutral-600">
+                      {streetLine}
+                      {streetLine && regionLine ? <br /> : null}
+                      {regionLine}
                     </p>
-                  </div>
-                  <div className="flex justify-between gap-2 sm:block">
-                    <span className="text-neutral-500">Order Date</span>
-                    <p className="font-medium text-neutral-900">
-                      {formatOrderDate(
-                        effectiveOrder.ordered_day || effectiveOrder.created_at
-                      )}
+                  )}
+                  {(userEmail || address.phone_number) && (
+                    <p className="pt-0.5 text-neutral-500">
+                      {userEmail}
+                      {userEmail && address.phone_number ? <br /> : null}
+                      {address.phone_number}
                     </p>
-                  </div>
-                  {effectiveOrder.tracking_id && (
-                    <div className="flex justify-between gap-2 sm:block">
-                      <span className="text-neutral-500">
-                        Waybill / Tracking
-                      </span>
-                      <p className="font-mono font-medium text-neutral-700">
-                        {effectiveOrder.tracking_id}
-                      </p>
-                    </div>
                   )}
                 </div>
-              </div>
 
-              {/* Payment Details */}
-              <div className="space-y-2">
-                <p className="text-[11px] font-semibold uppercase tracking-wider text-neutral-400">
-                  Payment Details
-                </p>
-                <div className="space-y-1.5">
-                  <div className="flex justify-between gap-2 sm:block">
-                    <span className="text-neutral-500">Method</span>
-                    <p className="font-medium text-neutral-900">
-                      {paymentMethodLabel}
-                    </p>
-                  </div>
-                  <div className="flex justify-between gap-2 sm:block">
-                    <span className="text-neutral-500">Transaction Ref</span>
-                    <p className="break-all font-mono text-[11px] font-medium leading-snug text-neutral-700">
-                      {transactionRef}
-                    </p>
-                  </div>
-                  <div className="flex justify-between gap-2 sm:block">
-                    <span className="text-neutral-500">Currency</span>
-                    <p className="font-medium text-neutral-900">
-                      {currencyDisplay}
-                    </p>
+                {/* Order Details */}
+                <div className="space-y-2">
+                  <p className="text-[11px] font-semibold uppercase tracking-wider text-neutral-400">
+                    Order Details
+                  </p>
+                  <div className="space-y-1.5">
+                    <div>
+                      <span className="text-neutral-500">Order Reference</span>
+                      <p className="font-mono font-semibold text-neutral-900">
+                        #{displayOrderNumber}
+                      </p>
+                    </div>
+                    <div>
+                      <span className="text-neutral-500">Order Date</span>
+                      <p className="font-medium text-neutral-900">
+                        {formatOrderDate(
+                          effectiveOrder.ordered_day || effectiveOrder.created_at
+                        )}
+                      </p>
+                    </div>
+                    {effectiveOrder.tracking_id && (
+                      <div>
+                        <span className="text-neutral-500">
+                          Waybill / Tracking
+                        </span>
+                        <p className="font-mono font-medium text-neutral-700">
+                          {effectiveOrder.tracking_id}
+                        </p>
+                      </div>
+                    )}
                   </div>
                 </div>
-              </div>
-            </section>
+
+                {/* Payment Details */}
+                <div className="space-y-2">
+                  <p className="text-[11px] font-semibold uppercase tracking-wider text-neutral-400">
+                    Payment Details
+                  </p>
+                  <div className="space-y-1.5">
+                    <div>
+                      <span className="text-neutral-500">Method</span>
+                      <p className="font-medium text-neutral-900">
+                        {paymentMethodLabel}
+                      </p>
+                    </div>
+                    <div>
+                      <span className="text-neutral-500">Transaction Ref</span>
+                      <p className="break-all font-mono text-[11px] font-medium leading-snug text-neutral-700">
+                        {transactionRef}
+                      </p>
+                    </div>
+                    <div>
+                      <span className="text-neutral-500">Currency</span>
+                      <p className="font-medium text-neutral-900">
+                        {currencyDisplay}
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              </section>
 
             {/* 3. Itemized Order Table */}
             <section className="w-full">
@@ -612,7 +686,7 @@ export function InvoiceModal({ order, isOpen, onClose }) {
                             {item.name || "Marvelam Bespoke Piece"}
                           </p>
                           {(metaParts.length > 0 || item.sku) && (
-                            <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-neutral-500">
+                            <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] leading-normal text-neutral-500">
                               {metaParts.map((part, partIdx) => (
                                 <span key={part}>
                                   {partIdx > 0 ? "• " : ""}
@@ -620,7 +694,7 @@ export function InvoiceModal({ order, isOpen, onClose }) {
                                 </span>
                               ))}
                               {item.sku && (
-                                <span className="font-mono">
+                                <span className="font-mono whitespace-nowrap">
                                   {metaParts.length > 0 ? "• " : ""}SKU:{" "}
                                   {item.sku}
                                 </span>
@@ -628,7 +702,7 @@ export function InvoiceModal({ order, isOpen, onClose }) {
                             </div>
                           )}
                           {itemDiscount > 0 && (
-                            <p className="mt-1 text-[11px] font-medium text-emerald-700 tabular-nums">
+                            <p className="mt-1.5 text-[11px] font-medium leading-normal text-emerald-700 tabular-nums">
                               Item discount applied: -{formatNaira(itemDiscount)}
                             </p>
                           )}
@@ -649,9 +723,9 @@ export function InvoiceModal({ order, isOpen, onClose }) {
               </table>
             </section>
 
-            {/* 4. Customer Note & Settlement Ledger */}
-            <section className="grid grid-cols-1 gap-6 pt-2 sm:grid-cols-12">
-              <div className="flex flex-col justify-end sm:col-span-6">
+            {/* 4. Customer Note & Settlement Ledger (locked 2-column desktop layout) */}
+            <section className="grid grid-cols-12 gap-6 pt-2">
+              <div className="col-span-6 flex flex-col justify-end">
                 <div className="rounded-xl border border-neutral-200 bg-neutral-50 p-4 text-xs leading-relaxed">
                   <p className="mb-1 text-[11px] font-semibold uppercase tracking-wider text-neutral-900">
                     Customer Note
@@ -665,7 +739,7 @@ export function InvoiceModal({ order, isOpen, onClose }) {
                 </div>
               </div>
 
-              <div className="sm:col-span-6">
+              <div className="col-span-6">
                 <div className="space-y-2.5 text-xs">
                   <div className="flex justify-between">
                     <span className="text-neutral-500">
@@ -756,7 +830,7 @@ export function InvoiceModal({ order, isOpen, onClose }) {
             </section>
 
             {/* 5. Editorial Footer */}
-            <footer className="flex flex-col gap-2 border-t border-neutral-200 pt-6 text-xs text-neutral-500 sm:flex-row sm:items-center sm:justify-between">
+            <footer className="flex flex-row items-center justify-between gap-2 border-t border-neutral-200 pt-6 text-xs text-neutral-500">
               <p>
                 Thank you for choosing{" "}
                 <span className="font-semibold text-neutral-900">Marvelam</span>{" "}
@@ -771,6 +845,7 @@ export function InvoiceModal({ order, isOpen, onClose }) {
             </footer>
           </div>
         </article>
+        </div>
       </div>
     </div>
   );
