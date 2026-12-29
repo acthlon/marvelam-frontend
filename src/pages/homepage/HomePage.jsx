@@ -6,30 +6,61 @@ import { FlashSales } from "../../components/home/FlashSales";
 import { NewArrivals } from "../../components/home/NewArrivals";
 import { FabricCategories } from "../../components/home/FabricsCategories";
 import { Reviews } from "../../components/home/Reviews";
-import apiClient, { ENDPOINTS } from "../../utils/client";
+import apiClient, {
+  ENDPOINTS,
+  getUserId,
+  isAuthenticated,
+  setAdminStatus,
+} from "../../utils/client";
 
 let cachedHomeData = null;
+let cachedHomeAuthKey = null;
+
+const resolveHomeAuthKey = () =>
+  isAuthenticated() ? `user:${getUserId() || "authed"}` : "guest";
 
 function HomePage() {
-  // Use cached data if available so revisiting Home never flashes a loader
-  const [homeData, setHomeData] = useState(cachedHomeData);
-  const [loading, setLoading] = useState(!cachedHomeData);
+  const authKey = resolveHomeAuthKey();
+  const hasValidCache = Boolean(cachedHomeData && cachedHomeAuthKey === authKey);
+
+  // Re-fetch automatically whenever login/logout switches the active identity
+  const [homeData, setHomeData] = useState(hasValidCache ? cachedHomeData : null);
+  const [loading, setLoading] = useState(!hasValidCache);
   const [error, setError] = useState(null);
   const [retryCount, setRetryCount] = useState(0);
+  const [, setAuthTick] = useState(0);
   const location = useLocation();
 
   useEffect(() => {
-    if (cachedHomeData) return;
+    const onAuthChange = () => setAuthTick((n) => n + 1);
+    window.addEventListener("auth:session-expired", onAuthChange);
+    window.addEventListener("auth:session-updated", onAuthChange);
+    return () => {
+      window.removeEventListener("auth:session-expired", onAuthChange);
+      window.removeEventListener("auth:session-updated", onAuthChange);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (cachedHomeData && cachedHomeAuthKey === authKey) {
+      setHomeData(cachedHomeData);
+      setLoading(false);
+      return;
+    }
 
     const controller = new AbortController();
+    setLoading(true);
 
     const fetchHomeData = async () => {
       try {
         const response = await apiClient.get(ENDPOINTS.HOME, {
           signal: controller.signal,
         });
-        cachedHomeData = response.data;
-        setHomeData(response.data);
+        const data = response.data;
+        cachedHomeData = data;
+        cachedHomeAuthKey = authKey;
+        setHomeData(data);
+        setAdminStatus(Boolean(data?.is_admin), data?.admin_url);
         setError(null);
       } catch (err) {
         if (err.name === "CanceledError" || err.code === "ERR_CANCELED") return;
@@ -44,9 +75,11 @@ function HomePage() {
 
     fetchHomeData();
     return () => controller.abort();
-  }, [retryCount]);
+  }, [authKey, retryCount]);
 
   const handleRetry = () => {
+    cachedHomeData = null;
+    cachedHomeAuthKey = null;
     setError(null);
     setLoading(true);
     setRetryCount((prev) => prev + 1);

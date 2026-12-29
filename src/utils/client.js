@@ -53,6 +53,8 @@ const TOKEN_KEY = "mac_auth_token";
 const REFRESH_KEY = "mac_refresh_token";
 const USER_KEY = "mac_user_email";
 const USER_ID_KEY = "mac_user_id";
+const ADMIN_KEY = "mac_is_admin";
+const ADMIN_URL_KEY = "mac_admin_url";
 
 export const getAuthToken = () => {
     return localStorage.getItem(TOKEN_KEY) || sessionStorage.getItem(TOKEN_KEY) || null;
@@ -88,16 +90,65 @@ export const setAuthSession = ({ accessToken, refreshToken, email, userId, remem
     try {
         const storage = rememberMe ? localStorage : sessionStorage;
 
+        // Fresh login (not silent token refresh): clear any prior user's cached admin flag
+        if (email || userId) {
+            localStorage.removeItem(ADMIN_KEY);
+            localStorage.removeItem(ADMIN_URL_KEY);
+            sessionStorage.removeItem(ADMIN_KEY);
+            sessionStorage.removeItem(ADMIN_URL_KEY);
+        }
+
         if (accessToken) storage.setItem(TOKEN_KEY, accessToken);
         if (refreshToken) storage.setItem(REFRESH_KEY, refreshToken);
         if (email) storage.setItem(USER_KEY, email);
         if (userId) storage.setItem(USER_ID_KEY, String(userId));
+
+        window.dispatchEvent(new CustomEvent("auth:session-updated"));
     } catch (err) {
         console.error("Storage write error:", err);
     }
 };
 
 export const isAuthenticated = () => Boolean(getAuthToken());
+
+export const hasAdminFlag = () =>
+    localStorage.getItem(ADMIN_KEY) !== null || sessionStorage.getItem(ADMIN_KEY) !== null;
+
+export const getIsAdmin = () => {
+    if (!isAuthenticated()) return false;
+    return (
+        localStorage.getItem(ADMIN_KEY) === "true" ||
+        sessionStorage.getItem(ADMIN_KEY) === "true"
+    );
+};
+
+export const getAdminUrl = () => {
+    const storedUrl =
+        localStorage.getItem(ADMIN_URL_KEY) || sessionStorage.getItem(ADMIN_URL_KEY) || "";
+    const rawPath = (storedUrl || import.meta.env.VITE_ADMIN_URL || "backoffice/").trim();
+    if (/^https?:\/\//i.test(rawPath)) return rawPath;
+    return `${API_BASE_URL}${rawPath.replace(/^\/+/, "")}`;
+};
+
+export const setAdminStatus = (isAdmin, adminUrl = "") => {
+    try {
+        const storage = localStorage.getItem(TOKEN_KEY) ? localStorage : sessionStorage;
+        localStorage.removeItem(ADMIN_KEY);
+        localStorage.removeItem(ADMIN_URL_KEY);
+        sessionStorage.removeItem(ADMIN_KEY);
+        sessionStorage.removeItem(ADMIN_URL_KEY);
+
+        if (isAuthenticated()) {
+            storage.setItem(ADMIN_KEY, isAdmin ? "true" : "false");
+            if (isAdmin && adminUrl) {
+                storage.setItem(ADMIN_URL_KEY, String(adminUrl).trim());
+            }
+        }
+        window.dispatchEvent(new CustomEvent("auth:session-updated"));
+    } catch (err) {
+        console.error("Admin status storage error:", err);
+    }
+};
 
 export const logout = async () => {
     const accessToken = getAuthToken();
@@ -116,10 +167,14 @@ export const logout = async () => {
         localStorage.removeItem(REFRESH_KEY);
         localStorage.removeItem(USER_KEY);
         localStorage.removeItem(USER_ID_KEY);
+        localStorage.removeItem(ADMIN_KEY);
+        localStorage.removeItem(ADMIN_URL_KEY);
         sessionStorage.removeItem(TOKEN_KEY);
         sessionStorage.removeItem(REFRESH_KEY);
         sessionStorage.removeItem(USER_KEY);
         sessionStorage.removeItem(USER_ID_KEY);
+        sessionStorage.removeItem(ADMIN_KEY);
+        sessionStorage.removeItem(ADMIN_URL_KEY);
 
         // Broadcast a custom event so protected routes and headers update immediately
         window.dispatchEvent(new CustomEvent("auth:session-expired"));

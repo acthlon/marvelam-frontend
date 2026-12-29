@@ -6,11 +6,19 @@ import {
   Heart,
   ShoppingBag,
   Menu,
+  ShieldCheck,
   ChevronLeft,
   ChevronRight,
 } from "lucide-react";
 import { useCart } from "../cart/CartContext"
-import { isAuthenticated } from "../../utils/client"
+import apiClient, {
+  ENDPOINTS,
+  getAdminUrl,
+  getIsAdmin,
+  hasAdminFlag,
+  isAuthenticated,
+  setAdminStatus,
+} from "../../utils/client"
 import logo from "../../assets/logo.png"
 
 const NAV_LINKS = [
@@ -42,16 +50,37 @@ export default function Header({ searchQuery = "", setSearchQuery }) {
   const { cartCount } = useCart();
   const [, setAuthTick] = useState(0);
   const authed = isAuthenticated();
+  const isAdmin = getIsAdmin();
+  const adminUrl = getAdminUrl();
 
   useEffect(() => {
     const syncAuth = () => setAuthTick((t) => t + 1);
     window.addEventListener("auth:session-expired", syncAuth);
+    window.addEventListener("auth:session-updated", syncAuth);
     window.addEventListener("storage", syncAuth);
     return () => {
       window.removeEventListener("auth:session-expired", syncAuth);
+      window.removeEventListener("auth:session-updated", syncAuth);
       window.removeEventListener("storage", syncAuth);
     };
   }, []);
+
+  // Hydrate is_admin if a staff user logs in directly onto a non-home route (e.g. /account)
+  useEffect(() => {
+    if (!authed || hasAdminFlag() || location.pathname === "/") return;
+    let cancelled = false;
+    apiClient
+      .get(ENDPOINTS.HOME)
+      .then((res) => {
+        if (!cancelled) {
+          setAdminStatus(Boolean(res.data?.is_admin), res.data?.admin_url);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [authed, location.pathname]);
 
   // True only when on the homepage AND the hash is #categories
   const isAllCategoriesActive =
@@ -236,6 +265,18 @@ export default function Header({ searchQuery = "", setSearchQuery }) {
 
         {/* Header Right Action Icons + Live Cart Icon */}
         <div className="flex items-center gap-4 sm:gap-6 font-sans text-xs">
+          {isAdmin && (
+            <a
+              href={adminUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="hidden flex-col items-center gap-1 font-semibold text-[#FFB400] transition-colors hover:text-[#e09e00] sm:flex"
+            >
+              <ShieldCheck size={20} />
+              <span>Admin</span>
+            </a>
+          )}
+
           <Link
             to={authed ? "/account" : "/login"}
             className="hidden flex-col items-center gap-1 sm:flex text-white hover:text-[#FFB400] transition-colors"
@@ -367,6 +408,20 @@ export default function Header({ searchQuery = "", setSearchQuery }) {
                 <span>{authed ? "My Account" : "Signin / Signup"}</span>
               </Link>
             </li>
+            {isAdmin && (
+              <li>
+                <a
+                  href={adminUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={() => setMenuOpen(false)}
+                  className="flex items-center gap-2 font-semibold text-[#FFB400] hover:text-[#e09e00]"
+                >
+                  <ShieldCheck size={16} />
+                  <span>Admin Dashboard</span>
+                </a>
+              </li>
+            )}
           </ul>
         </nav>
       )}
