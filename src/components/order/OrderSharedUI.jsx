@@ -259,27 +259,47 @@ export function InvoiceModal({ order, isOpen, onClose }) {
       ? { ...order, ...hydratedState.data }
       : order;
 
-  const displayOrderNumber =
+  // Strict unified format across desktop, mobile, and PDF filename:
+  // Order Reference: #ORD-XXXX | Invoice Number: #INV-ORD-XXXX | File: INV-ORD-XXXX.pdf
+  const rawOrderCode = String(
     effectiveOrder.order_number ||
-    (effectiveOrder.id ? String(effectiveOrder.id).slice(0, 8) : "N/A");
-  const invoiceNumber = `INV-${String(displayOrderNumber).replace(/^#/, "")}`;
+      (effectiveOrder.id
+        ? `ORD-${String(effectiveOrder.id).slice(0, 8)}`
+        : "ORD-NA")
+  )
+    .trim()
+    .replace(/^#+/, "")
+    .replace(/^INV-/i, "")
+    .toUpperCase();
+  const normalizedOrderCode = rawOrderCode.startsWith("ORD-")
+    ? rawOrderCode
+    : `ORD-${rawOrderCode}`;
+  const displayOrderNumber = normalizedOrderCode;
+  const invoiceNumber = `INV-${normalizedOrderCode}`;
 
   // Generates a compact, print-identical A4 PDF (~120-250 KB) on both desktop and mobile
   const handleDownloadPdf = async () => {
     if (!invoiceSheetRef.current || isDownloading) return;
     setDownloadError("");
     setIsDownloading(true);
+    const node = invoiceSheetRef.current;
+    const previousTransform = node.style.transform;
+
     try {
       const [{ toJpeg }, { jsPDF }] = await Promise.all([
         import("html-to-image"),
         import("jspdf"),
       ]);
 
-      const node = invoiceSheetRef.current;
+      if (document.fonts?.ready) {
+        await document.fonts.ready;
+      }
+
+      // Remove scale() on the live node during capture so computed styles use true 1:1 780px metrics
+      node.style.transform = "none";
       const captureWidth = 780;
       const captureHeight = node.scrollHeight;
 
-      // Capture unscaled 780px A4 sheet as crisp JPEG (drops PDF size from ~7 MB to ~150 KB)
       const dataUrl = await toJpeg(node, {
         width: captureWidth,
         height: captureHeight,
@@ -287,10 +307,6 @@ export function InvoiceModal({ order, isOpen, onClose }) {
         quality: 0.85,
         backgroundColor: "#ffffff",
         cacheBust: true,
-        style: {
-          transform: "none",
-          margin: "0",
-        },
       });
 
       const pdf = new jsPDF({
@@ -330,6 +346,7 @@ export function InvoiceModal({ order, isOpen, onClose }) {
       console.error("Invoice PDF download failed:", err);
       setDownloadError("Could not generate PDF. Please try again.");
     } finally {
+      node.style.transform = previousTransform;
       setIsDownloading(false);
     }
   };
@@ -526,9 +543,12 @@ export function InvoiceModal({ order, isOpen, onClose }) {
                     />
                   </div>
                   <p className="pt-1 text-xs leading-relaxed text-neutral-500">
-                    Plot 14, Admiralty Way, Lekki Phase 1, Lagos
-                    <br />
-                    concierge@marvelam.com &bull; +234 800 622 0000
+                    <span className="block whitespace-nowrap">
+                      Plot 14, Admiralty Way, Lekki Phase 1, Lagos
+                    </span>
+                    <span className="block whitespace-nowrap">
+                      concierge@marvelam.com &bull; +234 800 622 0000
+                    </span>
                   </p>
                 </div>
 
@@ -741,38 +761,40 @@ export function InvoiceModal({ order, isOpen, onClose }) {
 
               <div className="col-span-6">
                 <div className="space-y-2.5 text-xs">
-                  <div className="flex justify-between">
-                    <span className="text-neutral-500">
+                  <div className="flex items-center justify-between gap-4">
+                    <span className="whitespace-nowrap text-neutral-500">
                       Subtotal ({totalPieceCount}{" "}
                       {totalPieceCount === 1 ? "item" : "items"})
                     </span>
-                    <span className="font-medium text-neutral-900 tabular-nums">
+                    <span className="shrink-0 whitespace-nowrap font-medium text-neutral-900 tabular-nums">
                       {formatNaira(subtotal)}
                     </span>
                   </div>
-                  <div className="flex justify-between">
-                    <span className="text-neutral-500">
+                  <div className="flex items-center justify-between gap-4">
+                    <span className="whitespace-nowrap text-neutral-500">
                       Delivery &amp; Handling
                     </span>
-                    <span className="font-medium text-neutral-900 tabular-nums">
+                    <span className="shrink-0 whitespace-nowrap font-medium text-neutral-900 tabular-nums">
                       {formatNaira(shippingFee)}
                     </span>
                   </div>
                   {discount > 0 && (
-                    <div className="flex justify-between text-emerald-700">
-                      <span>Privilege Discount</span>
-                      <span className="font-medium tabular-nums">
+                    <div className="flex items-center justify-between gap-4 text-emerald-700">
+                      <span className="whitespace-nowrap">
+                        Privilege Discount
+                      </span>
+                      <span className="shrink-0 whitespace-nowrap font-medium tabular-nums">
                         -{formatNaira(discount)}
                       </span>
                     </div>
                   )}
 
                   {/* Grand Total */}
-                  <div className="mt-2 flex items-center justify-between border-y-2 border-neutral-900 py-3">
-                    <span className="text-sm font-bold uppercase tracking-wide text-neutral-900">
+                  <div className="mt-2 flex items-center justify-between gap-4 border-y-2 border-neutral-900 py-3">
+                    <span className="whitespace-nowrap text-sm font-bold uppercase tracking-wide text-neutral-900">
                       Total
                     </span>
-                    <span className="text-xl font-bold text-neutral-900 tabular-nums">
+                    <span className="shrink-0 whitespace-nowrap text-xl font-bold text-neutral-900 tabular-nums">
                       {formatNaira(grandTotal)}
                     </span>
                   </div>
@@ -780,23 +802,23 @@ export function InvoiceModal({ order, isOpen, onClose }) {
                   {/* Settlement Breakdown */}
                   <div className="space-y-1.5 pt-1">
                     {walletAmountPaid > 0 && (
-                      <div className="flex justify-between">
-                        <span className="text-neutral-500">
+                      <div className="flex items-center justify-between gap-4">
+                        <span className="whitespace-nowrap text-neutral-500">
                           Paid via Marvelam Wallet
                         </span>
-                        <span className="font-medium text-neutral-700 tabular-nums">
+                        <span className="shrink-0 whitespace-nowrap font-medium text-neutral-700 tabular-nums">
                           -{formatNaira(walletAmountPaid)}
                         </span>
                       </div>
                     )}
                     {gatewayPaid > 0 && (
-                      <div className="flex justify-between">
-                        <span className="text-neutral-500">
+                      <div className="flex items-center justify-between gap-4">
+                        <span className="whitespace-nowrap text-neutral-500">
                           {walletAmountPaid > 0
                             ? "Paid via Gateway"
                             : "Verified Amount Paid"}
                         </span>
-                        <span className="font-medium text-neutral-700 tabular-nums">
+                        <span className="shrink-0 whitespace-nowrap font-medium text-neutral-700 tabular-nums">
                           {walletAmountPaid > 0
                             ? `-${formatNaira(gatewayPaid)}`
                             : formatNaira(amountPaid)}
@@ -804,21 +826,23 @@ export function InvoiceModal({ order, isOpen, onClose }) {
                       </div>
                     )}
                     {excess > 0 && (
-                      <div className="flex justify-between text-emerald-700">
-                        <span className="font-medium">Surplus Recorded</span>
-                        <span className="font-semibold tabular-nums">
+                      <div className="flex items-center justify-between gap-4 text-emerald-700">
+                        <span className="whitespace-nowrap font-medium">
+                          Surplus Recorded
+                        </span>
+                        <span className="shrink-0 whitespace-nowrap font-semibold tabular-nums">
                           +{formatNaira(excess)}
                         </span>
                       </div>
                     )}
-                    <div className="flex justify-between pt-0.5">
-                      <span className="text-neutral-500">
+                    <div className="flex items-center justify-between gap-4 pt-0.5">
+                      <span className="whitespace-nowrap text-neutral-500">
                         {isCashOnDelivery && amountPaid <= 0
                           ? "Payable on Delivery"
                           : "Balance Due"}
                       </span>
                       <span
-                        className={`font-semibold tabular-nums ${balanceDue > 0 ? "text-amber-700" : "text-emerald-700"
+                        className={`shrink-0 whitespace-nowrap font-semibold tabular-nums ${balanceDue > 0 ? "text-amber-700" : "text-emerald-700"
                           }`}
                       >
                         {formatNaira(balanceDue)}
@@ -830,13 +854,13 @@ export function InvoiceModal({ order, isOpen, onClose }) {
             </section>
 
             {/* 5. Editorial Footer */}
-            <footer className="flex flex-row items-center justify-between gap-2 border-t border-neutral-200 pt-6 text-xs text-neutral-500">
-              <p>
+            <footer className="flex flex-row items-center justify-between gap-4 border-t border-neutral-200 pt-6 text-xs text-neutral-500">
+              <p className="whitespace-nowrap">
                 Thank you for choosing{" "}
                 <span className="font-semibold text-neutral-900">Marvelam</span>{" "}
                 Apparel &amp; Clothing.
               </p>
-              <p>
+              <p className="whitespace-nowrap">
                 Questions?{" "}
                 <span className="font-medium text-neutral-900">
                   concierge@marvelam.com
