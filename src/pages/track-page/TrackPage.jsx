@@ -340,7 +340,7 @@ export default function TrackingPage() {
               {/* Header: Order Number, Status Badge & Action */}
               <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between pb-6 border-b border-white/10">
                 <div className="flex flex-wrap items-center gap-3">
-                  <h1 className="font-display text-2xl sm:text-3xl lg:text-4xl font-semibold tracking-tight text-white">
+                  <h1 className="font-sans text-xl font-bold tracking-tight text-white sm:text-2xl lg:text-3xl">
                     Order #{data.order_number}
                   </h1>
                   <span

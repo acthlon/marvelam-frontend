@@ -223,7 +223,7 @@ function OrderCard({ order, onOverpaymentResolved }) {
 
           <div>
             <div className="flex items-center gap-2">
-              <p className="font-display text-sm font-bold text-white">
+              <p className="font-sans text-sm font-bold text-white">
                 Order #{displayOrderNumber}
               </p>
               {items.length > 0 && (
@@ -246,7 +246,7 @@ function OrderCard({ order, onOverpaymentResolved }) {
         <div className="flex flex-wrap items-center gap-3 sm:flex-col sm:items-end sm:gap-1.5">
           <StatusBadge category={category} />
           <div className="text-right">
-            <p className="font-display text-xl font-bold text-[#FFB400]">
+            <p className="font-sans text-lg font-bold text-[#FFB400] tabular-nums">
               {formatNaira(totalAmount)}
             </p>
             <p className={`font-sans text-[11px] ${theme.faint}`}>Total Price</p>

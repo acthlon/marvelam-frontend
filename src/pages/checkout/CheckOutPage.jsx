@@ -943,7 +943,7 @@ export default function CheckOutPage() {
                 {isModeBPartial ? "On Hold • Balance Due" : "Awaiting Payment"}
               </span>
               {pendingUnpaidOrder.order_number && (
-                <span className="font-mono text-xs font-semibold text-white/75">
+                <span className="font-sans text-xs font-semibold text-white/75">
                   Order #{pendingUnpaidOrder.order_number}
                 </span>
               )}
@@ -975,8 +975,8 @@ export default function CheckOutPage() {
                 <span
                   className={
                     isModeBPartial
-                      ? "font-semibold text-white"
-                      : "font-display text-lg font-bold text-[#FFB400]"
+                      ? "font-semibold text-white tabular-nums"
+                      : "font-sans text-base font-bold text-[#FFB400] tabular-nums"
                   }
                 >
                   {formatNaira(modeBAmounts.totalAmount)}
@@ -996,7 +996,7 @@ export default function CheckOutPage() {
                     <span className="font-semibold text-amber-300">
                       Remaining Balance Due
                     </span>
-                    <span className="font-display text-lg font-bold text-[#FFB400]">
+                    <span className="font-sans text-base font-bold text-[#FFB400] tabular-nums">
                       {formatNaira(modeBAmounts.remaining)}
                     </span>
                   </div>

@@ -412,7 +412,7 @@ export default function ReadyMadeInfoPanel({
 
       {/* Price */}
       <div className="mt-5">
-        <p className="font-display text-3xl text-[#FFB400]">
+        <p className="font-sans text-2xl font-bold text-[#FFB400] tabular-nums sm:text-3xl">
           {formatNaira(finalPrice)}
         </p>
         {hasDiscount && (
@@ -698,7 +698,7 @@ export default function ReadyMadeInfoPanel({
             <p className={`truncate font-sans text-[11px] ${theme.muted}`}>
               {productInfo?.name}
             </p>
-            <p className="font-display text-xl leading-tight text-[#FFB400]">
+            <p className="font-sans text-lg font-bold leading-tight text-[#FFB400] tabular-nums">
               {formatNaira(finalPrice)}
             </p>
           </div>

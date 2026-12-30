@@ -53,8 +53,8 @@ function SummaryTotals({
           <span
             className={
               hasWalletApplied
-                ? "font-sans text-sm font-semibold text-white/90"
-                : "font-display text-2xl text-[#F9FAFB]"
+                ? "font-sans text-sm font-semibold text-white/90 tabular-nums"
+                : "font-sans text-xl font-bold text-[#F9FAFB] tabular-nums"
             }
           >
             {formatNaira(total)}
@@ -73,7 +73,7 @@ function SummaryTotals({
               <span className="font-sans text-sm font-semibold text-white">
                 {remainingToPay === 0 ? "Remaining to Pay" : "Pay Now"}
               </span>
-              <span className="font-display text-2xl text-[#F9FAFB]">
+              <span className="font-sans text-xl font-bold text-[#F9FAFB] tabular-nums">
                 {formatNaira(remainingToPay)}
               </span>
             </div>
@@ -122,7 +122,7 @@ export function MobileOrderSummaryAccordion({
           </span>
           {isOpen ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
         </span>
-        <span className="font-display text-lg font-bold text-white">
+        <span className="font-sans text-base font-bold text-white tabular-nums">
           {formatNaira(appliedWallet > 0 ? remainingToPay : total)}
         </span>
       </button>
@@ -168,7 +168,7 @@ export function MobileStickyCheckoutBar({
                 ? "Remaining Due"
                 : "Total"}
           </p>
-          <p className="font-display text-xl font-bold text-white">
+          <p className="font-sans text-lg font-bold text-white tabular-nums">
             {isFullWalletPayment ? formatNaira(appliedWallet) : formatNaira(displayDue)}
           </p>
         </div>

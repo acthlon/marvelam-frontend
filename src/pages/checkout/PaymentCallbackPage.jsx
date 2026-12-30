@@ -65,7 +65,7 @@ function CallbackStatusCard({
           </span>
         )}
         {orderNumber && (
-          <span className="inline-block rounded-full border border-white/15 bg-white/5 px-3 py-1 font-mono text-xs text-white/80">
+          <span className="inline-block rounded-full border border-white/15 bg-white/5 px-3 py-1 font-sans text-xs font-semibold text-white/80">
             Order #{orderNumber}
           </span>
         )}

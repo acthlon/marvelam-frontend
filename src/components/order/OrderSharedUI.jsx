@@ -556,7 +556,7 @@ export function InvoiceModal({ order, isOpen, onClose }) {
                   <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-[#9A6F04]">
                     Official Invoice
                   </p>
-                  <p className="whitespace-nowrap font-mono text-xl font-bold tracking-tight text-neutral-900">
+                  <p className="whitespace-nowrap font-sans text-lg font-bold tracking-tight text-neutral-900">
                     #{invoiceNumber}
                   </p>
                   <div className="flex justify-end pt-1">
@@ -606,7 +606,7 @@ export function InvoiceModal({ order, isOpen, onClose }) {
                   <div className="space-y-1.5">
                     <div>
                       <span className="text-neutral-500">Order Reference</span>
-                      <p className="font-mono font-semibold text-neutral-900">
+                      <p className="font-sans font-semibold text-neutral-900">
                         #{displayOrderNumber}
                       </p>
                     </div>

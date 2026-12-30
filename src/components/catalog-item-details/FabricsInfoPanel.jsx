@@ -244,7 +244,7 @@ export default function FabricsInfoPanel({
 
             {/* Unit Price per Yard */}
             <div className="mt-5 flex items-baseline gap-2">
-                <p className="font-display text-3xl text-[#FFB400]">
+                <p className="font-sans text-2xl font-bold text-[#FFB400] tabular-nums sm:text-3xl">
                     {formatNaira(unitPrice)}
                 </p>
                 <span className={`font-sans text-sm font-medium ${theme.muted}`}>/ yard</span>
@@ -384,7 +384,7 @@ export default function FabricsInfoPanel({
                 <span className={`font-sans text-xs uppercase tracking-wide ${theme.muted}`}>
                     Total Price:
                 </span>
-                <span className="font-display text-2xl text-[#FFB400]">
+                <span className="font-sans text-xl font-bold text-[#FFB400] tabular-nums sm:text-2xl">
                     {formatNaira(totalPrice)}
                 </span>
             </div>
@@ -426,7 +426,7 @@ export default function FabricsInfoPanel({
                             {qty} {qty === 1 ? "Yard" : "Yards"} &bull;{" "}
                             {currentColorGroup?.color_display || selectedColor}
                         </p>
-                        <p className="font-display text-xl leading-tight text-[#FFB400]">
+                        <p className="font-sans text-lg font-bold leading-tight text-[#FFB400] tabular-nums">
                             {formatNaira(totalPrice)}
                         </p>
                     </div>

@@ -81,7 +81,7 @@ export default function OrderSummary({ summary }) {
 
       <div className="mt-4 flex items-center justify-between border-t border-white/10 pt-4">
         <span className="font-sans text-sm font-semibold text-white">Total</span>
-        <span className="font-display text-2xl text-[#F9FAFB]">
+        <span className="font-sans text-xl font-bold text-[#F9FAFB] tabular-nums">
           {formatNaira(summary.totalDiscountedPrice)}
         </span>
       </div>

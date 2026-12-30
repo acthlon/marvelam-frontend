@@ -143,7 +143,7 @@ export default function WalletSection({ initialBalance = null, onSyncWalletBalan
               <span className="inline-flex items-center gap-1.5 rounded-full border border-[#FFB400]/35 bg-[#FFB400]/10 px-3 py-1 font-sans text-[11px] font-semibold uppercase tracking-wider text-[#FFB400]">
                 <Wallet size={12} /> Atelier Wallet
               </span>
-              <span className="rounded-full border border-white/10 bg-white/[0.04] px-2.5 py-0.5 font-mono text-[10px] font-semibold text-white/65">
+              <span className="rounded-full border border-white/10 bg-white/[0.04] px-2.5 py-0.5 font-sans text-[10px] font-semibold text-white/65">
                 {currency}
               </span>
               {walletStatus !== "ACTIVE" && (
@@ -159,7 +159,7 @@ export default function WalletSection({ initialBalance = null, onSyncWalletBalan
             {loading ? (
               <div className="mt-2 h-10 w-44 animate-pulse rounded-lg bg-white/10" />
             ) : (
-              <p className="mt-1 font-display text-4xl font-bold tracking-tight text-white">
+              <p className="mt-1 font-sans text-3xl font-bold tracking-tight text-white tabular-nums sm:text-4xl">
                 {formatNaira(balance)}
               </p>
             )}
@@ -277,7 +277,7 @@ export default function WalletSection({ initialBalance = null, onSyncWalletBalan
                             {sourceLabel}
                           </p>
                           {tx.order_number && (
-                            <span className="rounded border border-white/10 bg-white/[0.04] px-2 py-0.5 font-mono text-[10px] text-white/70">
+                            <span className="rounded border border-white/10 bg-white/[0.04] px-2 py-0.5 font-sans text-[10px] font-semibold text-white/70">
                               #{tx.order_number}
                             </span>
                           )}
@@ -301,7 +301,7 @@ export default function WalletSection({ initialBalance = null, onSyncWalletBalan
 
                     <div className="pl-12 text-left sm:pl-0 sm:text-right">
                       <p
-                        className={`font-display text-base font-bold ${
+                        className={`font-sans text-base font-bold tabular-nums ${
                           isCredit ? "text-[#FFB400]" : "text-white"
                         }`}
                       >

@@ -158,7 +158,7 @@ export default function PaymentMethodSection({
                       value={walletInput}
                       onChange={(e) => onWalletInputChange?.(e.target.value)}
                       placeholder={maxUsableWallet.toFixed(2)}
-                      className="w-full rounded-lg border border-white/15 bg-[#121212] py-2 pl-7 pr-3 font-mono text-xs font-semibold text-white focus:border-[#FFB400] focus:outline-none"
+                      className="w-full rounded-lg border border-white/15 bg-[#121212] py-2 pl-7 pr-3 font-sans text-xs font-semibold text-white tabular-nums focus:border-[#FFB400] focus:outline-none"
                     />
                   </div>
                   {maxUsableWallet > 0 && (

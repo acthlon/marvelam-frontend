@@ -82,7 +82,7 @@ export default function ConfirmationView({ orderResult, onReturnToCatalog }) {
             <p className="mt-0.5 text-white/70">
               Payment Method: {orderResult.paymentMethodLabel || "Paystack"}
             </p>
-            <p className="mt-2 font-display text-base font-bold text-[#FFB400]">
+            <p className="mt-2 font-sans text-base font-bold text-[#FFB400] tabular-nums">
               {orderResult.isPaid ? "Total Paid" : "Total Due"}:{" "}
               {formatNaira(orderResult.total)}
             </p>

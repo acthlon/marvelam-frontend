@@ -105,7 +105,7 @@ export default function DiscrepancyCallbackView({
           <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-500/40 bg-amber-500/10 px-4 py-1 font-sans text-xs font-semibold text-amber-300">
             Order On Hold &bull; Remaining Balance Due
           </span>
-          <span className="inline-block rounded-full border border-white/15 bg-white/5 px-3 py-1 font-mono text-xs text-white/80">
+          <span className="inline-block rounded-full border border-white/15 bg-white/5 px-3 py-1 font-sans text-xs font-semibold text-white/80">
             Order #{orderNumber}
           </span>
         </div>
@@ -128,7 +128,7 @@ export default function DiscrepancyCallbackView({
             <span className="font-sans text-[11px] uppercase tracking-wider text-white/45">
               Order Total
             </span>
-            <p className="mt-1 font-display text-lg font-bold text-white">
+            <p className="mt-1 font-sans text-lg font-bold text-white tabular-nums">
               {formatNaira(totalAmount)}
             </p>
           </div>
@@ -136,7 +136,7 @@ export default function DiscrepancyCallbackView({
             <span className="font-sans text-[11px] uppercase tracking-wider text-white/45">
               Amount Paid
             </span>
-            <p className="mt-1 font-display text-lg font-bold text-emerald-400">
+            <p className="mt-1 font-sans text-lg font-bold text-emerald-400 tabular-nums">
               {formatNaira(amountPaid)}
             </p>
           </div>
@@ -144,7 +144,7 @@ export default function DiscrepancyCallbackView({
             <span className="font-sans text-[11px] uppercase tracking-wider text-amber-300/80">
               Remaining Balance
             </span>
-            <p className="mt-1 font-display text-lg font-bold text-amber-400">
+            <p className="mt-1 font-sans text-lg font-bold text-amber-400 tabular-nums">
               {formatNaira(remaining)}
             </p>
           </div>
@@ -202,7 +202,7 @@ export default function DiscrepancyCallbackView({
         <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/40 bg-emerald-500/15 px-4 py-1 font-sans text-xs font-semibold text-emerald-300">
           Order Confirmed &bull; Fulfillment Released
         </span>
-        <span className="inline-block rounded-full border border-white/15 bg-white/5 px-3 py-1 font-mono text-xs text-white/80">
+        <span className="inline-block rounded-full border border-white/15 bg-white/5 px-3 py-1 font-sans text-xs font-semibold text-white/80">
           Order #{orderNumber}
         </span>
       </div>
@@ -223,7 +223,7 @@ export default function DiscrepancyCallbackView({
           <span className="font-sans text-[11px] uppercase tracking-wider text-white/45">
             Order Total
           </span>
-          <p className="mt-1 font-display text-lg font-bold text-white">
+          <p className="mt-1 font-sans text-lg font-bold text-white tabular-nums">
             {formatNaira(totalAmount)}
           </p>
         </div>
@@ -231,7 +231,7 @@ export default function DiscrepancyCallbackView({
           <span className="font-sans text-[11px] uppercase tracking-wider text-white/45">
             Amount Paid
           </span>
-          <p className="mt-1 font-display text-lg font-bold text-white">
+          <p className="mt-1 font-sans text-lg font-bold text-white tabular-nums">
             {formatNaira(amountPaid)}
           </p>
         </div>
@@ -239,7 +239,7 @@ export default function DiscrepancyCallbackView({
           <span className="font-sans text-[11px] uppercase tracking-wider text-emerald-300/80">
             Excess Paid
           </span>
-          <p className="mt-1 font-display text-lg font-bold text-emerald-400">
+          <p className="mt-1 font-sans text-lg font-bold text-emerald-400 tabular-nums">
             +{formatNaira(excess)}
           </p>
         </div>
